@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>תודעה שבורה</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+<style>
+  @font-face {
+    font-family: 'Latet';
+    src: url('latet-bold.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+  }
+
+  :root {
+    --panel-bg: rgba(16, 18, 24, 0.92);
+    --panel-border: rgba(255,255,255,0.14);
+    --text: #f3f4f6;
+    --muted: #c9ced8;
+    --accent: #f5d56a;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: #111;
+    color: var(--text);
+    font-family: 'Latet', Arial, Helvetica, sans-serif;
+    overflow: hidden;
+  }
+
+  #game {
+    width: 100vw;
+    height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #111;
+  }
+
+  #mapWrap {
+    position: relative;
+    width: min(95vw, 1365px, calc(95vh * 3 / 2));
+    aspect-ratio: 3 / 2;
+    border: 2px solid rgba(255,255,255,0.15);
+    box-shadow: 0 18px 60px rgba(0,0,0,0.45);
+    overflow: hidden;
+    background: #222;
+  }
+
+  #mapImage {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    image-rendering: pixelated;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  #roadsSvg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .roadLine {
+    stroke: rgba(255, 239, 184, 0.85);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    filter: drop-shadow(0 0 2px rgba(0,0,0,0.6));
+  }
+
+  .roadLinePreview {
+    stroke: rgba(255, 200, 50, 0.6);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 8 6;
+    fill: none;
+  }
+
+  .roadWaypointPreview {
+    fill: rgba(255, 200, 50, 0.8);
+    stroke: rgba(0,0,0,0.6);
+    stroke-width: 1.5;
+  }
+
+  #placesLayer, #characterLayer, #labelsLayer {
+    position: absolute;
+    inset: 0;
+  }
+
+  #labelsLayer,
+  #characterLayer {
+    pointer-events: none;
+  }
+
+  #placesLayer {
+    pointer-events: none;
+  }
+
+  .place {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 3px solid rgba(0,0,0,0.75);
+    background: rgba(255, 220, 90, 0.92);
+    cursor: pointer;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.25);
+    pointer-events: auto;
+    z-index: 10;
+  }
+
+  .place.current { background: rgba(120, 225, 120, 0.95); }
+  .place.locked {
+    background: rgba(150, 150, 150, 0.78);
+    cursor: default;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.10);
+  }
+  .place:hover:not(.locked) { transform: translate(-50%, -50%) scale(1.12); }
+
+  .placeLabel {
+    position: absolute;
+    transform: translate(-50%, 0);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: white;
+    text-shadow: 0 2px 0 rgba(0,0,0,0.9), 1px 0 0 rgba(0,0,0,0.9), -1px 0 0 rgba(0,0,0,0.9), 0 -1px 0 rgba(0,0,0,0.9), 0 0 14px rgba(0,0,0,0.45);
+    pointer-events: none;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  #character {
+    position: absolute;
+    width: auto;
+    height: 96px;
+    transform: translate(-50%, -90%);
+    image-rendering: pixelated;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  #character.flip {
+    transform: translate(-50%, -90%) scaleX(-1);
+  }
+
+  #hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .pill {
+    background: rgba(10, 10, 12, 0.78);
+    border: 1px solid rgba(255,255,255,0.18);
+    padding: 10px 14px;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    backdrop-filter: blur(4px);
+  }
+
+  #eventModal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.52);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 20;
+  }
+
+  #eventCard {
+    width: min(760px, 92vw);
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.55);
+    padding: 22px;
+  }
+
+  #eventTitle { font-size: 30px; margin: 0 0 12px; }
+  #eventText { color: var(--muted); font-size: 20px; line-height: 1.45; margin: 0 0 18px; }
+  #options { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
+  .optionBtn, #closeBtn {
+    width: 100%;
+    text-align: left;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .optionBtn:hover, #closeBtn:hover { background: rgba(255,255,255,0.12); }
+  #closeBtn { margin-top: 14px; }
+
+  #help {
+    position: absolute;
+    bottom: 14px;
+    left: 14px;
+    background: rgba(10, 10, 12, 0.72);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15px;
+    color: var(--muted);
+    display: none;
+  }
+
+  /* ── Dev Mode ── */
+
+  #devToggle {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #1a1a2e;
+    border: 2px solid #ff6b6b;
+    border-radius: 12px;
+    padding: 12px 20px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #ff6b6b;
+    cursor: pointer;
+    z-index: 9999;
+    pointer-events: auto;
+    display: none;
+  }
+  #devToggle:hover { background: rgba(255,255,255,0.12); }
+  #devToggle.active { color: #ff6b6b; border-color: #ff6b6b; }
+
+  .mapWrap-devMode { cursor: crosshair !important; }
+
+  #playClickLayer {
+    position: absolute;
+    inset: 0;
+    z-index: 14;
+    cursor: pointer;
+    background: rgba(0,0,0,0.001);
+  }
+
+  #devClickLayer {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    display: none;
+  }
+
+  #devLabelsLayer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 12;
+  }
+
+  .devPersistentLabel {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: white;
+    background: rgba(0, 0, 0, 0.7);
+    padding: 2px 8px;
+    border-radius: 6px;
+    pointer-events: none;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .devAreaRect {
+    position: absolute;
+    border: 2px dashed #ff6b6b;
+    background: rgba(255, 107, 107, 0.15);
+    z-index: 16;
+    pointer-events: none;
+  }
+
+  .devLabelDot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 2px solid #6bafff;
+    background: rgba(107, 175, 255, 0.5);
+    z-index: 16;
+    pointer-events: none;
+  }
+
+  .devCornerDot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 100, 0.9);
+    background: rgba(255, 255, 100, 0.4);
+    pointer-events: none;
+    z-index: 17;
+  }
+
+  .devStepPreview {
+    position: absolute;
+    border: 2px dashed rgba(255, 255, 100, 0.8);
+    background: rgba(255, 255, 100, 0.1);
+    pointer-events: none;
+    z-index: 17;
+  }
+
+  .devLabelPreview {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px dashed rgba(107, 175, 255, 0.8);
+    background: rgba(107, 175, 255, 0.2);
+    pointer-events: none;
+    z-index: 17;
+  }
+
+  #devNameModal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+  }
+
+  #devNameCard {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    box-shadow: 0 20px 80px rgba(0,0,0,0.55);
+    padding: 22px;
+    width: min(400px, 90vw);
+  }
+  #devNameCard h3 { margin: 0 0 6px; font-size: 20px; }
+  #devNameCard .coords-info { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+
+  #devNameInput {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 16px;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+    outline: none;
+    margin-bottom: 12px;
+  }
+  #devNameInput:focus { border-color: #ff6b6b; }
+
+  .devBtnRow { display: flex; gap: 8px; }
+  .devBtnRow button {
+    flex: 1; padding: 10px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05);
+    color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .devBtnRow button:hover { background: rgba(255,255,255,0.12); }
+  .devBtnRow button.primary { background: rgba(255, 107, 107, 0.3); border-color: #ff6b6b; }
+
+  #devPanel {
+    position: fixed;
+    top: 60px;
+    right: 14px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 14px;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    width: 280px;
+    z-index: 9998;
+    display: none;
+    font-size: 13px;
+  }
+
+  #devPanel h4 { margin: 0 0 8px; color: #ff6b6b; font-size: 14px; }
+
+  .devPointRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .devPointRow .devPointName { font-weight: 600; }
+  .devPointRow .devPointCoords { color: var(--muted); font-size: 11px; }
+  .devPointRow .devDeleteBtn {
+    background: none; border: none; color: #ff6b6b;
+    cursor: pointer; font-size: 16px; padding: 0 4px;
+  }
+
+  .devToolBtn {
+    width: 100%;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 4px;
+  }
+
+  #devSetStartBtn {
+    border: 1px solid #78e178;
+    background: rgba(120, 225, 120, 0.15);
+    color: #78e178;
+  }
+  #devSetStartBtn:hover { background: rgba(120, 225, 120, 0.3); }
+  #devSetStartBtn.active { background: rgba(120, 225, 120, 0.4); border-style: dashed; }
+
+  #devDrawRoadBtn {
+    border: 1px solid #f0c050;
+    background: rgba(240, 192, 80, 0.15);
+    color: #f0c050;
+  }
+  #devDrawRoadBtn:hover { background: rgba(240, 192, 80, 0.3); }
+  #devDrawRoadBtn.active { background: rgba(240, 192, 80, 0.4); border-style: dashed; }
+
+  #devFinishRoadBtn {
+    border: 1px solid #78e178;
+    background: rgba(120, 225, 120, 0.15);
+    color: #78e178;
+    display: none;
+  }
+  #devFinishRoadBtn:hover { background: rgba(120, 225, 120, 0.3); }
+
+  #devExportBtn {
+    margin-top: 10px;
+    width: 100%;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid #ff6b6b;
+    background: rgba(255, 107, 107, 0.15);
+    color: #ff6b6b;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #devExportBtn:hover { background: rgba(255, 107, 107, 0.3); }
+
+  #devCopyNotice {
+    text-align: center;
+    color: #78e178;
+    font-size: 12px;
+    margin-top: 6px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .devRoadRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .devSectionDivider {
+    border-top: 1px solid rgba(255,255,255,0.1);
+    margin: 10px 0 6px;
+  }
+
+  /* ── You Are Here ── */
+
+  #youAreHere {
+    position: absolute;
+    z-index: 18;
+    pointer-events: none;
+    transform: translate(-50%, -100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #youAreHereText {
+    font-family: 'Latet', Arial, Helvetica, sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: #e63946;
+    background: rgba(255, 255, 255, 0.9);
+    padding: 4px 12px;
+    border-radius: 8px;
+    border: 2px solid #e63946;
+    white-space: nowrap;
+    direction: rtl;
+    margin-bottom: 2px;
+  }
+
+  #youAreHereArrow {
+    font-size: 28px;
+    color: #e63946;
+    line-height: 1;
+    animation: arrowBounce 1s ease-in-out infinite;
+  }
+
+  @keyframes arrowBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(6px); }
+  }
+
+  /* ── Intro ── */
+
+  #introOverlay {
+    position: fixed;
+    inset: 0;
+    background: white;
+    z-index: 100000;
+    cursor: pointer;
+  }
+
+  #introOverlay.fading {
+    background: transparent;
+    pointer-events: none;
+    transition: background 3s ease;
+  }
+
+  #introOverlay.done {
+    display: none;
+  }
+
+  #introChar {
+    position: fixed;
+    image-rendering: pixelated;
+    z-index: 100001;
+  }
+
+  #introTitle {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -120%);
+    font-family: 'Latet', cursive;
+    font-size: 76px;
+    color: #1a1a2e;
+    z-index: 100002;
+    white-space: nowrap;
+    direction: rtl;
+    transition: opacity 1.5s ease;
+  }
+
+  #introSubtitle {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, 20%);
+    font-family: 'Latet', cursive;
+    font-size: 38px;
+    color: #666;
+    z-index: 100002;
+    white-space: nowrap;
+    direction: rtl;
+    transition: opacity 1.5s ease;
+    line-height: 1.8;
+  }
+
+  #introTitle.hidden,
+  #introSubtitle.hidden,
+  #introTitle2.hidden,
+  #introTitle3.hidden {
+    opacity: 0;
+  }
+
+  #introTitle2,
+  #introTitle3 {
+    position: fixed;
+    top: 18vh;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Latet', cursive;
+    font-size: 44px;
+    color: #1a1a2e;
+    z-index: 100002;
+    white-space: nowrap;
+    direction: rtl;
+    opacity: 0;
+    transition: opacity 1.5s ease;
+  }
+
+  #introTitle3 {
+    font-size: 36px;
+  }
+
+  #introTitle2.visible,
+  #introTitle3.visible {
+    opacity: 1;
+  }
+
+  #introChar.hidden {
+    opacity: 0;
+  }
+
+  #introChar {
+    transition: opacity 1s ease;
+  }
+
+  #introHint {
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Latet', Arial, Helvetica, sans-serif;
+    font-size: 18px;
+    color: #999;
+    z-index: 100002;
+    animation: pulse 2s ease-in-out infinite;
+    transition: opacity 0.5s;
+  }
+
+  #introHint.hidden {
+    opacity: 0;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  #msgFrame {
+    display: none;
+    position: fixed;
+    user-select: none;
+    -webkit-user-select: none;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 88vw;
+    max-width: 900px;
+    height: 70vh;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 24px;
+    box-shadow: 0 4px 40px rgba(0,0,0,0.35);
+    z-index: 5000;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 20px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    direction: rtl;
+  }
+
+  #msgFrame.visible {
+    display: flex;
+    opacity: 1;
+  }
+
+  #msgFrame.entering {
+    display: flex;
+  }
+
+  #msgFrameText {
+    font-family: 'Latet', cursive;
+    font-size: 36px;
+    line-height: 2;
+    color: #1a1a2e;
+    text-align: center;
+    white-space: pre-wrap;
+  }
+
+  #msgFrameText.overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 50%;
+    font-size: 28px;
+    line-height: 1.8;
+    color: #1a1a2e;
+    background: transparent;
+    padding: 24px;
+    z-index: 1;
+  }
+
+  #msgFrameImg {
+    max-width: 98%;
+    max-height: 96%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    display: none;
+  }
+
+
+  #msgFrameBtns {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 700px;
+    overflow-y: auto;
+    max-height: 80%;
+  }
+
+  .msgBtn {
+    font-family: 'Latet', cursive;
+    font-size: 26px;
+    line-height: 1.8;
+    color: #1a1a2e;
+    background: rgba(240, 240, 245, 0.9);
+    border: 2px solid #ccc;
+    border-radius: 12px;
+    padding: 14px 20px;
+    cursor: pointer;
+    direction: rtl;
+    text-align: right;
+    transition: background 0.2s, border-color 0.2s;
+  }
+
+  .msgBtn:hover {
+    background: #e8e0f0;
+    border-color: #8a6bbf;
+  }
+
+  /* ── Scoreboard overlay ── */
+  #scoreboard {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 13;
+    background: rgba(10, 10, 18, 0.82);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px;
+    padding: 8px 10px;
+    min-width: 140px;
+    max-width: 190px;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    display: none;
+  }
+
+  #scoreboard .sb-title {
+    font-family: 'Latet', cursive;
+    font-size: 12px;
+    color: #f5d56a;
+    text-align: center;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+
+  #scoreboard .sb-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 4px;
+    font-size: 16px;
+    color: #e0e0e0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+
+  #scoreboard .sb-row:last-child { border-bottom: none; }
+
+  #scoreboard .sb-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 130px;
+    direction: rtl;
+  }
+
+  #scoreboard .sb-pts {
+    font-weight: 700;
+    color: #f5d56a;
+    font-size: 17px;
+    min-width: 22px;
+    text-align: left;
+  }
+
+  #rankingWaitBanner {
+    display: none;
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Latet', cursive;
+    font-size: 16px;
+    color: #f5d56a;
+    z-index: 5001;
+    animation: pulse 2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  #passwordScreen {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 200000;
+    background: #111;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  #passwordScreen .pw-title {
+    font-family: 'Latet', cursive;
+    font-size: 36px;
+    color: #f5d56a;
+  }
+
+  #passwordScreen input {
+    font-family: 'Latet', Arial, sans-serif;
+    font-size: 24px;
+    padding: 12px 20px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    background: rgba(255,255,255,0.06);
+    color: #f3f4f6;
+    text-align: center;
+    outline: none;
+    width: 280px;
+    direction: rtl;
+  }
+
+  #passwordScreen input:focus {
+    border-color: #f5d56a;
+  }
+
+  #passwordScreen .pw-btn {
+    font-family: 'Latet', cursive;
+    font-size: 22px;
+    padding: 10px 36px;
+    border: none;
+    border-radius: 12px;
+    background: #f5d56a;
+    color: #111;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  #passwordScreen .pw-error {
+    color: #e63946;
+    font-size: 18px;
+    min-height: 24px;
+  }
+</style>
+</head>
+<body>
+
+<div id="passwordScreen">
+  <div class="pw-title">הכנס סיסמה</div>
+  <input type="password" id="pwInput" placeholder="סיסמה" autocomplete="off" />
+  <button class="pw-btn" id="pwBtn">כניסה</button>
+  <div class="pw-error" id="pwError"></div>
+</div>
+
+<div id="introOverlay">
+  <div id="introTitle">תודעה שבורה</div>
+  <div id="introSubtitle">מסע בעקבות משמעות החיים</div>
+  <div id="introTitle2" class="hidden">זהו יאיר שפיר</div>
+  <div id="introTitle3" class="hidden">והוא נמצא בעיר תל אביב</div>
+  <img id="introChar" class="hidden" src="front.png" alt="Character" />
+  <div id="introHint">Click to start</div>
+</div>
+
+<div id="msgFrame">
+  <div id="msgFrameText"></div>
+  <img id="msgFrameImg" />
+  <div id="msgFrameBtns"></div>
+  <div id="rankingWaitBanner">ממתין לתוצאות...</div>
+</div>
+
+<div id="game">
+  <div id="mapWrap">
+    <img id="mapImage" src="map_image.png" alt="Map" />
+    <svg id="roadsSvg"></svg>
+    <div id="placesLayer"></div>
+    <div id="labelsLayer"></div>
+    <div id="playClickLayer"></div>
+    <div id="devClickLayer"></div>
+    <div id="devLabelsLayer"></div>
+    <div id="characterLayer">
+      <img id="character" src="front.png" alt="Character" />
+    </div>
+
+    <div id="scoreboard">
+      <div class="sb-title">SCORE</div>
+      <div id="sbRows"></div>
+    </div>
+
+    <div id="youAreHere" style="display:none;">
+      <div id="youAreHereText">אתה כאן</div>
+      <div id="youAreHereArrow">▼</div>
+    </div>
+
+    <div id="hud">
+      <div class="pill" id="locationPill">No places defined yet</div>
+      <div class="pill" id="statusPill">Enter Dev Mode to add points</div>
+    </div>
+
+    <div id="help">Use Dev Mode (bottom-right) to mark points and draw roads.</div>
+
+    <div id="eventModal">
+      <div id="eventCard">
+        <h2 id="eventTitle"></h2>
+        <p id="eventText"></p>
+        <div id="options"></div>
+        <button id="closeBtn">Close and return to the map</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button id="devToggle">DEV MODE</button>
+
+<div id="devPanel">
+  <h4>Character Start</h4>
+  <button id="devSetStartBtn" class="devToolBtn">Set start position</button>
+  <div id="devStartInfo" style="font-size:12px;color:var(--muted);margin-top:2px;margin-bottom:8px;"></div>
+
+  <div class="devSectionDivider"></div>
+  <h4>Roads</h4>
+  <button id="devDrawRoadBtn" class="devToolBtn">Draw a road</button>
+  <button id="devFinishRoadBtn" class="devToolBtn">Finish road (Enter)</button>
+  <div id="devRoadsList"></div>
+
+  <div class="devSectionDivider"></div>
+  <h4>Marked Points</h4>
+  <div id="devPointsList"></div>
+
+  <div class="devSectionDivider"></div>
+  <h4>Story Editor</h4>
+  <button id="devStoryEditBtn" class="devToolBtn">Edit Story Content</button>
+  <button id="devStoryResetBtn" class="devToolBtn" style="color:#ff6b6b;">Reset to defaults</button>
+
+  <div class="devSectionDivider"></div>
+  <button id="devExportBtn">Copy all data as JSON</button>
+  <div id="devCopyNotice">Copied!</div>
+</div>
+
+<div id="devNameModal">
+  <div id="devNameCard">
+    <h3>Name this point</h3>
+    <p class="coords-info" id="devCoordsInfo"></p>
+    <input id="devNameInput" type="text" placeholder="e.g. Home, Market, Beach..." autocomplete="off" />
+    <div class="devBtnRow">
+      <button id="devCancelBtn">Cancel</button>
+      <button id="devSaveBtn" class="primary">Save Point</button>
+    </div>
+  </div>
+</div>
+
+<div id="storyEditorModal" style="display:none; position:fixed; inset:0; z-index:20000; background:rgba(0,0,0,0.7); overflow-y:auto;">
+  <div style="max-width:800px; margin:40px auto; background:#1a1a2e; border-radius:16px; padding:30px; color:#f3f4f6; direction:rtl;">
+    <h3 style="margin:0 0 16px; font-size:20px;">Story Editor</h3>
+    <div id="storyEditorContent"></div>
+    <div style="display:flex; gap:12px; margin-top:20px; direction:ltr;">
+      <button id="storySaveBtn" style="padding:10px 24px; background:#4caf50; color:white; border:none; border-radius:8px; cursor:pointer; font-size:15px;">Save</button>
+      <button id="storyCancelBtn" style="padding:10px 24px; background:#666; color:white; border:none; border-radius:8px; cursor:pointer; font-size:15px;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="devStepBanner" style="display:none; position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:9999; background:rgba(10,10,12,0.9); border:1px solid rgba(255,255,255,0.2); border-radius:12px; padding:10px 20px; font-size:15px; font-weight:700; color:var(--text); text-align:center; pointer-events:none;"></div>
+
+<script>
+/* ── Password gate ── */
+const GAME_PASSWORD = "yair2026";
+const pwScreen = document.getElementById("passwordScreen");
+const pwInput = document.getElementById("pwInput");
+const pwBtn = document.getElementById("pwBtn");
+const pwError = document.getElementById("pwError");
+
+function checkPassword() {
+  if (pwInput.value === GAME_PASSWORD) {
+    pwScreen.style.display = "none";
+  } else {
+    pwError.textContent = "סיסמה שגויה";
+    pwInput.value = "";
+    pwInput.focus();
+  }
+}
+
+pwBtn.addEventListener("click", checkPassword);
+pwInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") checkPassword();
+});
+pwInput.focus();
+
+/* ═══════════════════════════════════════
+   DATA — loaded from localStorage
+   ═══════════════════════════════════════ */
+
+const MAP_W = 1536;
+const MAP_H = 1024;
+
+const DEFAULT_POINTS = [{"id":"gpt_center_16","name":"GPT center","x1":969,"y1":54,"x2":1184,"y2":251,"labelX":1073,"labelY":266},{"id":"התחנה_המרכזית_17","name":"התחנה המרכזית","x1":529,"y1":309,"x2":797,"y2":397,"labelX":661,"labelY":408},{"id":"איכילוב_18","name":"איכילוב","x1":215,"y1":104,"x2":424,"y2":270,"labelX":315,"labelY":286},{"id":"הבימה_19","name":"הבימה","x1":183,"y1":478,"x2":406,"y2":623,"labelX":266,"labelY":632},{"id":"בית_20","name":"בית","x1":463,"y1":684,"x2":660,"y2":848,"labelX":547,"labelY":861},{"id":"נווה_צדק_21","name":"נווה צדק","x1":130,"y1":715,"x2":326,"y2":845,"labelX":213,"labelY":852},{"id":"בית_הכנסת_הגדול_22","name":"בית הכנסת הגדול","x1":1056,"y1":690,"x2":1492,"y2":895,"labelX":1272,"labelY":910},{"id":"חברים_הפארק_המסילה_23","name":"חברים בפארק המסילה","x1":807,"y1":476,"x2":985,"y2":663,"labelX":918,"labelY":683},{"id":"בית_אריאלה_24","name":"בית אריאלה","x1":1031,"y1":353,"x2":1361,"y2":448,"labelX":1163,"labelY":465},{"id":"ירושלים_25","name":"ירושלים","x1":1229,"y1":12,"x2":1371,"y2":88,"labelX":1299,"labelY":107}];
+const DEFAULT_ROADS = [[{"x":650,"y":787},{"x":681,"y":801},{"x":702,"y":808},{"x":717,"y":817},{"x":734,"y":829},{"x":740,"y":848},{"x":731,"y":857},{"x":717,"y":874},{"x":690,"y":889},{"x":668,"y":895},{"x":639,"y":905},{"x":614,"y":915},{"x":592,"y":924},{"x":563,"y":926},{"x":527,"y":928},{"x":492,"y":938},{"x":465,"y":937},{"x":427,"y":937},{"x":402,"y":935},{"x":375,"y":926},{"x":331,"y":913},{"x":313,"y":897},{"x":304,"y":882},{"x":303,"y":864},{"x":306,"y":850},{"x":312,"y":835},{"x":338,"y":823},{"x":360,"y":808},{"x":399,"y":787},{"x":419,"y":774},{"x":434,"y":762},{"x":450,"y":748},{"x":444,"y":742},{"x":418,"y":736},{"x":397,"y":733},{"x":366,"y":719},{"x":344,"y":708},{"x":321,"y":686},{"x":318,"y":673},{"x":319,"y":653},{"x":339,"y":636},{"x":354,"y":629},{"x":378,"y":619},{"x":398,"y":619},{"x":364,"y":603}],[{"x":401,"y":618},{"x":446,"y":604},{"x":488,"y":586},{"x":515,"y":572},{"x":519,"y":551},{"x":511,"y":527},{"x":497,"y":506},{"x":481,"y":489},{"x":468,"y":461},{"x":470,"y":442},{"x":473,"y":432},{"x":483,"y":420},{"x":497,"y":407},{"x":511,"y":398},{"x":534,"y":392},{"x":569,"y":389}],[{"x":496,"y":408},{"x":469,"y":395},{"x":442,"y":370},{"x":410,"y":353},{"x":393,"y":341},{"x":376,"y":327},{"x":362,"y":313},{"x":362,"y":302},{"x":375,"y":296},{"x":401,"y":286},{"x":418,"y":281},{"x":428,"y":279},{"x":398,"y":261}],[{"x":573,"y":389},{"x":771,"y":407},{"x":787,"y":422},{"x":800,"y":455},{"x":809,"y":485},{"x":820,"y":531},{"x":834,"y":584},{"x":854,"y":641},{"x":879,"y":730},{"x":900,"y":780},{"x":914,"y":794},{"x":936,"y":781},{"x":990,"y":756},{"x":1043,"y":721},{"x":1116,"y":683},{"x":1162,"y":654},{"x":1191,"y":623},{"x":1192,"y":587},{"x":1181,"y":559},{"x":1158,"y":541},{"x":1125,"y":520},{"x":1092,"y":500},{"x":1043,"y":476},{"x":989,"y":459},{"x":955,"y":449},{"x":926,"y":439},{"x":866,"y":408},{"x":828,"y":374},{"x":815,"y":352},{"x":818,"y":326},{"x":827,"y":297},{"x":846,"y":278},{"x":881,"y":266},{"x":905,"y":259},{"x":933,"y":251},{"x":946,"y":258},{"x":977,"y":258},{"x":1005,"y":263},{"x":1047,"y":263},{"x":1059,"y":243}],[{"x":1011,"y":266},{"x":1143,"y":269},{"x":1182,"y":263},{"x":1210,"y":253},{"x":1216,"y":242},{"x":1212,"y":228},{"x":1206,"y":218},{"x":1198,"y":207},{"x":1197,"y":198},{"x":1202,"y":183},{"x":1210,"y":177},{"x":1235,"y":164},{"x":1257,"y":162},{"x":1300,"y":160},{"x":1318,"y":159},{"x":1346,"y":159},{"x":1359,"y":159},{"x":1387,"y":151},{"x":1381,"y":138},{"x":1361,"y":135},{"x":1346,"y":135},{"x":1322,"y":133},{"x":1299,"y":132},{"x":1266,"y":128},{"x":1252,"y":127},{"x":1234,"y":125},{"x":1219,"y":119},{"x":1210,"y":105},{"x":1211,"y":91},{"x":1225,"y":84},{"x":1244,"y":75}],[{"x":991,"y":753},{"x":948,"y":798},{"x":973,"y":810},{"x":991,"y":833},{"x":1013,"y":857},{"x":1049,"y":874},{"x":1059,"y":879},{"x":1090,"y":888},{"x":1117,"y":906},{"x":1143,"y":916},{"x":1182,"y":920},{"x":1215,"y":926},{"x":1223,"y":868}],[{"x":1009,"y":461},{"x":1106,"y":462},{"x":1162,"y":439}],[{"x":1066,"y":484},{"x":1088,"y":462}],[{"x":785,"y":420},{"x":884,"y":415}],[{"x":740,"y":844},{"x":948,"y":797}],[{"x":740,"y":842},{"x":913,"y":792}],[{"x":836,"y":587},{"x":899,"y":559}]];
+const DEFAULT_START = {"x":290,"y":824};
+
+let devPoints, devRoads, charStart;
+try { devPoints = JSON.parse(localStorage.getItem("devPoints")); } catch(e) { devPoints = null; }
+if (!devPoints || !devPoints.length) { devPoints = JSON.parse(JSON.stringify(DEFAULT_POINTS)); localStorage.setItem("devPoints", JSON.stringify(devPoints)); }
+devPoints.forEach(p => { if (p.name === "חברים הפארק המסילה") p.name = "חברים בפארק המסילה"; });
+try { devRoads = JSON.parse(localStorage.getItem("devRoads")); } catch(e) { devRoads = null; }
+if (!devRoads || !devRoads.length) { devRoads = JSON.parse(JSON.stringify(DEFAULT_ROADS)); localStorage.setItem("devRoads", JSON.stringify(devRoads)); }
+try { charStart = JSON.parse(localStorage.getItem("charStart")); } catch(e) { charStart = null; }
+if (!charStart) { charStart = JSON.parse(JSON.stringify(DEFAULT_START)); localStorage.setItem("charStart", JSON.stringify(charStart)); }
+console.log("DATA LOADED — devPoints:", devPoints.length, "devRoads:", devRoads.length, "charStart:", charStart);
+
+// Current character position in map coords (starts at charStart)
+let charPos = charStart ? { ...charStart } : null;
+let isMoving = false;
+
+let introPlayed = false;
+
+/* ═══════════════════════════════════════
+   DOM REFS
+   ═══════════════════════════════════════ */
+
+const mapWrap      = document.getElementById("mapWrap");
+const roadsSvg     = document.getElementById("roadsSvg");
+const placesLayer  = document.getElementById("placesLayer");
+const labelsLayer  = document.getElementById("labelsLayer");
+const character    = document.getElementById("character");
+const locationPill = document.getElementById("locationPill");
+const statusPill   = document.getElementById("statusPill");
+const eventModal   = document.getElementById("eventModal");
+const eventTitle   = document.getElementById("eventTitle");
+const eventText    = document.getElementById("eventText");
+const optionsWrap  = document.getElementById("options");
+const closeBtn     = document.getElementById("closeBtn");
+
+/* ═══════════════════════════════════════
+   COORDINATE HELPERS
+   ═══════════════════════════════════════ */
+
+function scaleX(x) { return (x / MAP_W) * mapWrap.clientWidth; }
+function scaleY(y) { return (y / MAP_H) * mapWrap.clientHeight; }
+function pctX(x)   { return (x / MAP_W) * 100; }
+function pctY(y)   { return (y / MAP_H) * 100; }
+
+function toMapCoords(clientX, clientY) {
+  const rect = mapWrap.getBoundingClientRect();
+  return {
+    mapX: Math.round(((clientX - rect.left) / rect.width)  * MAP_W),
+    mapY: Math.round(((clientY - rect.top)  / rect.height) * MAP_H)
+  };
+}
+
+/* ═══════════════════════════════════════
+   CHARACTER PLACEMENT
+   ═══════════════════════════════════════ */
+
+function placeCharacter() {
+  if (!introPlayed) return;
+  if (charPos) {
+    character.style.display = "";
+    character.style.left = `${scaleX(charPos.x)}px`;
+    character.style.top  = `${scaleY(charPos.y)}px`;
+  } else {
+    character.style.display = "none";
+  }
+}
+
+/* ═══════════════════════════════════════
+   ROAD RENDERING (dev mode only)
+   ═══════════════════════════════════════ */
+
+function renderRoads() {
+  roadsSvg.innerHTML = "";
+  roadsSvg.style.display = devMode ? "block" : "none";
+  if (!devMode) return;
+
+  const w = mapWrap.clientWidth;
+  const h = mapWrap.clientHeight;
+  roadsSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+  devRoads.forEach(road => {
+    if (road.length < 2) return;
+    const d = road.map((p, i) => `${i === 0 ? "M" : "L"}${scaleX(p.x)} ${scaleY(p.y)}`).join(" ");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", "roadLine");
+    roadsSvg.appendChild(path);
+  });
+}
+
+/* ═══════════════════════════════════════
+   PERSISTENT LABELS (always visible)
+   ═══════════════════════════════════════ */
+
+function drawPersistentLabels() {
+  const layer = document.getElementById("devLabelsLayer");
+  layer.innerHTML = "";
+  devPoints.forEach(pt => {
+    const lx = pt.labelX ?? pt.x;
+    const ly = pt.labelY ?? pt.y;
+    const lbl = document.createElement("div");
+    lbl.className = "devPersistentLabel";
+    lbl.style.left = `${scaleX(lx)}px`;
+    lbl.style.top  = `${scaleY(ly)}px`;
+    lbl.textContent = pt.name;
+    layer.appendChild(lbl);
+  });
+}
+
+/* ═══════════════════════════════════════
+   HUD
+   ═══════════════════════════════════════ */
+
+function updateHUD() {
+  const count = devPoints.length;
+  locationPill.textContent = count ? `${count} locations marked` : "No places defined yet";
+}
+
+/* ═══════════════════════════════════════
+   PATHFINDING — Dijkstra on road graph
+   ═══════════════════════════════════════ */
+
+function buildRoadGraph() {
+  const nodes = [];  // [{x, y, roadIdx, ptIdx}]
+  const adj = [];    // adj[i] = [{to, dist}]
+
+  const nodeKey = (x, y) => `${x},${y}`;
+  const nodeMap = new Map();
+
+  function getOrCreateNode(x, y, roadIdx, ptIdx) {
+    const key = nodeKey(x, y);
+    if (nodeMap.has(key)) return nodeMap.get(key);
+    const idx = nodes.length;
+    nodes.push({ x, y, roadIdx, ptIdx });
+    adj.push([]);
+    nodeMap.set(key, idx);
+    return idx;
+  }
+
+  devRoads.forEach((road, ri) => {
+    for (let i = 0; i < road.length; i++) {
+      const ni = getOrCreateNode(road[i].x, road[i].y, ri, i);
+      if (i > 0) {
+        const nPrev = getOrCreateNode(road[i - 1].x, road[i - 1].y, ri, i - 1);
+        const d = Math.hypot(road[i].x - road[i - 1].x, road[i].y - road[i - 1].y);
+        adj[ni].push({ to: nPrev, dist: d });
+        adj[nPrev].push({ to: ni, dist: d });
+      }
+    }
+  });
+
+  return { nodes, adj, nodeMap, getOrCreateNode, nodeKey };
+}
+
+function dijkstra(nodes, adj, startIdx, endIdx) {
+  const n = nodes.length;
+  const dist = new Array(n).fill(Infinity);
+  const prev = new Array(n).fill(-1);
+  const visited = new Array(n).fill(false);
+  dist[startIdx] = 0;
+
+  for (let iter = 0; iter < n; iter++) {
+    let u = -1, uDist = Infinity;
+    for (let i = 0; i < n; i++) {
+      if (!visited[i] && dist[i] < uDist) { u = i; uDist = dist[i]; }
+    }
+    if (u === -1) break;
+    visited[u] = true;
+    for (const edge of adj[u]) {
+      const alt = dist[u] + edge.dist;
+      if (alt < dist[edge.to]) {
+        dist[edge.to] = alt;
+        prev[edge.to] = u;
+      }
+    }
+    if (visited[endIdx]) break;
+  }
+
+  if (dist[endIdx] === Infinity) return null;
+
+  const path = [];
+  for (let cur = endIdx; cur !== -1; cur = prev[cur]) path.push(cur);
+  path.reverse();
+  return path;
+}
+
+function findPathAlongRoads(fromX, fromY, toX, toY) {
+  if (devRoads.length === 0) return null;
+
+  // Collect all waypoints as graph nodes
+  const nodes = []; // {x, y}
+  const adj = [];   // adj[i] = [{to, dist}]
+  const keyToIdx = new Map();
+
+  function addNode(x, y) {
+    const key = `${x},${y}`;
+    if (keyToIdx.has(key)) return keyToIdx.get(key);
+    const idx = nodes.length;
+    nodes.push({ x, y });
+    adj.push([]);
+    keyToIdx.set(key, idx);
+    return idx;
+  }
+
+  function addEdge(a, b) {
+    const d = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].y - nodes[b].y);
+    if (d === 0) return;
+    adj[a].push({ to: b, dist: d });
+    adj[b].push({ to: a, dist: d });
+  }
+
+  // Build graph from all road waypoints
+  devRoads.forEach(road => {
+    for (let i = 0; i < road.length; i++) {
+      const ni = addNode(road[i].x, road[i].y);
+      if (i > 0) {
+        const nPrev = addNode(road[i - 1].x, road[i - 1].y);
+        addEdge(ni, nPrev);
+      }
+    }
+  });
+
+  if (nodes.length === 0) return null;
+
+  // Connect nearby nodes from different roads (within 30 map-px)
+  const SNAP = 30;
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y);
+      if (d > 0 && d <= SNAP) {
+        const alreadyLinked = adj[i].some(e => e.to === j);
+        if (!alreadyLinked) addEdge(i, j);
+      }
+    }
+  }
+
+  // Find nearest road waypoint to start and end
+  function nearestNode(px, py) {
+    let bestIdx = -1, bestDist = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const d = Math.hypot(nodes[i].x - px, nodes[i].y - py);
+      if (d < bestDist) { bestDist = d; bestIdx = i; }
+    }
+    return bestIdx;
+  }
+
+  const startRoadIdx = nearestNode(fromX, fromY);
+  const endRoadIdx   = nearestNode(toX, toY);
+
+  if (startRoadIdx === -1 || endRoadIdx === -1) return null;
+
+  if (startRoadIdx === endRoadIdx) {
+    return [
+      { x: fromX, y: fromY },
+      { x: nodes[startRoadIdx].x, y: nodes[startRoadIdx].y }
+    ];
+  }
+
+  const pathIndices = dijkstra(nodes, adj, startRoadIdx, endRoadIdx);
+  if (!pathIndices) return null;
+
+  const waypoints = [{ x: fromX, y: fromY }];
+  pathIndices.forEach(i => waypoints.push({ x: nodes[i].x, y: nodes[i].y }));
+
+  return waypoints;
+}
+
+/* ═══════════════════════════════════════
+   CHARACTER ANIMATION ALONG PATH
+   ═══════════════════════════════════════ */
+
+function setCharacterDirection(dx, dy) {
+  const absDx = Math.abs(dx), absDy = Math.abs(dy);
+  if (absDx < 0.5 && absDy < 0.5) return;
+
+  character.classList.remove("flip");
+
+  if (absDx > absDy) {
+    character.src = "right.png";
+    if (dx < 0) character.classList.add("flip");
+  } else if (dy > 0) {
+    character.src = "front.png";
+  } else {
+    character.src = "back.png";
+  }
+}
+
+/* ── Retro walking sound ── */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let walkInterval = null;
+let walkStep = false;
+
+function playFootstep() {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const now = audioCtx.currentTime;
+  osc.type = "triangle";
+  const freq = walkStep ? 95 : 75;
+  walkStep = !walkStep;
+  osc.frequency.setValueAtTime(freq + Math.random() * 10, now);
+  osc.frequency.linearRampToValueAtTime(freq * 0.6, now + 0.06);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.linearRampToValueAtTime(0.0, now + 0.08);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.08);
+}
+
+function startWalkSound() {
+  if (walkInterval) return;
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  playFootstep();
+  walkInterval = setInterval(playFootstep, 260);
+}
+
+function stopWalkSound() {
+  if (walkInterval) { clearInterval(walkInterval); walkInterval = null; }
+}
+
+function animateAlongPath(waypoints) {
+  return new Promise(resolve => {
+    startWalkSound();
+    const screenPts = waypoints.map(p => ({ x: scaleX(p.x), y: scaleY(p.y) }));
+
+    let totalLength = 0;
+    const segments = [];
+    for (let i = 0; i < screenPts.length - 1; i++) {
+      const a = screenPts[i], b = screenPts[i + 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      segments.push({ a, b, len });
+      totalLength += len;
+    }
+
+    if (totalLength < 1) { resolve(); return; }
+
+    const speed = 140;
+    const duration = Math.max(500, (totalLength / speed) * 1000);
+    let startTs = null;
+    let lastSegIdx = -1;
+
+    function tick(ts) {
+      if (!startTs) startTs = ts;
+      const progress = Math.min((ts - startTs) / duration, 1);
+      const distanceAlong = totalLength * progress;
+
+      let traveled = 0;
+      let segIdx = 0, seg = segments[0], localT = 0;
+      for (let i = 0; i < segments.length; i++) {
+        if (traveled + segments[i].len >= distanceAlong) {
+          segIdx = i;
+          seg = segments[i];
+          localT = seg.len === 0 ? 0 : (distanceAlong - traveled) / seg.len;
+          break;
+        }
+        traveled += segments[i].len;
+      }
+
+      if (segIdx !== lastSegIdx) {
+        lastSegIdx = segIdx;
+        setCharacterDirection(seg.b.x - seg.a.x, seg.b.y - seg.a.y);
+      }
+
+      const x = seg.a.x + (seg.b.x - seg.a.x) * localT;
+      const y = seg.a.y + (seg.b.y - seg.a.y) * localT;
+      const bob = Math.sin(progress * Math.PI * (totalLength / 34)) * 1.8;
+
+      character.style.left = `${x}px`;
+      character.style.top  = `${y + bob}px`;
+
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        const last = screenPts[screenPts.length - 1];
+        character.style.left = `${last.x}px`;
+        character.style.top  = `${last.y}px`;
+        character.src = "front.png";
+        character.classList.remove("flip");
+        stopWalkSound();
+        resolve();
+      }
+    }
+
+    requestAnimationFrame(tick);
+  });
+}
+
+/* ═══════════════════════════════════════
+   LOCATION CLICK (play mode)
+   ═══════════════════════════════════════ */
+
+function locationCenter(pt) {
+  const cx = ((pt.x1 ?? pt.x) + (pt.x2 ?? pt.x)) / 2;
+  const cy = ((pt.y1 ?? pt.y) + (pt.y2 ?? pt.y)) / 2;
+  return { x: cx, y: cy };
+}
+
+function isInsideArea(mx, my, pt) {
+  const x1 = pt.x1 ?? pt.x, y1 = pt.y1 ?? pt.y;
+  const x2 = pt.x2 ?? (pt.x + 80), y2 = pt.y2 ?? (pt.y + 80);
+  return mx >= x1 && mx <= x2 && my >= y1 && my <= y2;
+}
+
+/* ── Message Frame system ── */
+
+const msgFrame = document.getElementById("msgFrame");
+const msgFrameText = document.getElementById("msgFrameText");
+const msgFrameImg = document.getElementById("msgFrameImg");
+const msgFrameBtns = document.getElementById("msgFrameBtns");
+let msgQueue = [];
+let msgIndex = 0;
+let msgActive = false;
+let msgOnClose = null;
+
+let hospitalChoice = 0;
+let wishChoice = 0;
+let pendingRankingCallback = null;
+let pendingRankingRoundId = null;
+let waitingForFirstChoice = false;
+const rankingWaitBanner = document.getElementById("rankingWaitBanner");
+
+function hasPlayers() {
+  try {
+    const p = JSON.parse(localStorage.getItem("players") || "[]");
+    return Array.isArray(p) && p.length > 0;
+  } catch(e) { return false; }
+}
+
+function showMsgFrame(pages, onClose) {
+  msgQueue = Array.isArray(pages) ? pages : [pages];
+  msgIndex = 0;
+  msgOnClose = onClose || null;
+  renderMsgPage();
+  msgFrame.classList.add("entering");
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => { msgFrame.classList.add("visible"); });
+  });
+  msgActive = true;
+}
+
+function renderMsgPage() {
+  const page = msgQueue[msgIndex];
+  msgFrameText.classList.remove("overlay");
+  rankingWaitBanner.style.display = "none";
+  pendingRankingCallback = null;
+  pendingRankingRoundId = null;
+
+  if (page.rankingWait && hasPlayers()) {
+    pendingRankingRoundId = page.rankingId || pendingRankingRoundId;
+    if (page.text) {
+      msgFrameText.textContent = page.text;
+      msgFrameText.style.display = "";
+    } else {
+      msgFrameText.style.display = "none";
+    }
+    msgFrameImg.style.display = "none";
+    msgFrameBtns.style.display = "none";
+    startRankingPoll();
+    return;
+  }
+
+  if (page.text) {
+    msgFrameText.textContent = page.text;
+    msgFrameText.style.display = "";
+    if (page.img) msgFrameText.classList.add("overlay");
+  } else {
+    msgFrameText.style.display = "none";
+  }
+  if (page.img) {
+    msgFrameImg.src = page.img;
+    msgFrameImg.style.display = "block";
+  } else {
+    msgFrameImg.style.display = "none";
+  }
+  if (page.buttons) {
+    msgFrameBtns.innerHTML = "";
+
+    if (page.rankingId && hasPlayers()) {
+      pendingRankingCallback = page.onSelect;
+      pendingRankingRoundId = page.rankingId;
+      localStorage.setItem("rankingActive", JSON.stringify({ roundId: page.rankingId, options: page.buttons }));
+
+      page.buttons.forEach((label, i) => {
+        const item = document.createElement("div");
+        item.className = "msgBtn";
+        item.style.cursor = "default";
+        item.style.opacity = "0.85";
+        item.textContent = `${i + 1}. ${label}`;
+        msgFrameBtns.appendChild(item);
+      });
+      rankingWaitBanner.style.display = "block";
+      startRankingPoll();
+    } else {
+      page.buttons.forEach((label, i) => {
+        const btn = document.createElement("button");
+        btn.className = "msgBtn";
+        btn.textContent = label;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (page.onSelect) page.onSelect(i + 1);
+          closeMsgFrame();
+        });
+        msgFrameBtns.appendChild(btn);
+      });
+    }
+    msgFrameBtns.style.display = "flex";
+  } else {
+    msgFrameBtns.style.display = "none";
+  }
+}
+
+function closeMsgFrame() {
+  msgFrame.classList.remove("visible");
+  rankingWaitBanner.style.display = "none";
+  pendingRankingCallback = null;
+  pendingRankingRoundId = null;
+  stopRankingPoll();
+  localStorage.removeItem("rankingActive");
+  setTimeout(() => {
+    msgFrame.classList.remove("entering");
+    msgActive = false;
+    if (msgOnClose) { msgOnClose(); msgOnClose = null; }
+  }, 500);
+}
+
+msgFrame.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (!msgActive) return;
+  const page = msgQueue[msgIndex];
+  if (page && page.buttons) return;
+  if (page && page.rankingWait && hasPlayers()) return;
+  if (pendingRankingRoundId) return;
+  msgIndex++;
+  if (msgIndex < msgQueue.length) {
+    renderMsgPage();
+  } else {
+    closeMsgFrame();
+  }
+});
+
+/* ── Story data (editable in dev mode) ── */
+
+const defaultStoryData = {
+  introMessages: [
+    { text: "בהינתן המצב הבעייתי שזה עתה התוודענו אליו - יאיר חייב לטכס עצה. לאן יפנה?" },
+    { text: "1. לקרוא בספריה\n2. להתייעץ עם חברים\n3. להתייעץ עם הרב\n4. לשאול את צ׳אט ג׳יפיטי\n5. לשבת בשקע ולחשוב" }
+  ],
+  hospitalFollowUp: {
+    1: [
+      { text: "התרופה ניתנה לאדם טוב הלב" },
+      { img: "person1.png" },
+      { text: "הוא כמובן לא שרד, אבל לפני מותו פנה אל יאיר לאות תודה ואמר לו כך: בשם החסד שעשית עימי אתן לך כעת משאלה. אלא שהיה זה אדם שיודע להגשים רק חמישה סוגי משאלות. דרגו את הבחירה של יאיר בין חמש המשאלות הבאות:" }
+    ],
+    2: [
+      { text: "יאיר מבין את חשיבות ההשפעה הפוליטית ולכן בחר להציל את חייו של האדם שיחיד שיכול להחליף את ביבי." },
+      { img: "person2.png" },
+      { text: "הוא כמובן לא הצליח להחליף את ביבי בסוף, אבל למרות הכל פנה אל יאיר לאות תודה ואמר לו כך: בשם החסד שעשית עימי אתן לך כעת משאלה. אלא שהיה זה אדם שיודע להגשים רק חמישה סוגי משאלות. דרגו את הבחירה של יאיר בין חמש המשאלות הבאות:" }
+    ],
+    3: [
+      { text: "יאיר בחר באהבת אמת, והציל את האדם המניוק ביותר שהכיר." },
+      { img: "person3.png" },
+      { text: "אז פנה אליו האדם המניוק ברגע של חולשה ואמר לו כך: בשם החסד שעשית עימי אתן לך כעת משאלה. אלא שהיה זה אדם שיודע להגשים רק חמישה סוגי משאלות. דרגו את הבחירה של יאיר בין חמש המשאלות הבאות:" }
+    ],
+    4: [
+      { text: "נשמות רבות עדיפות תמיד על נשמה אחת. לכן יאיר הציל את הסוסים." },
+      { img: "person4.png" },
+      { text: "אז, באורח פלא פתחו הסוסים פיותיהם וביחד צהלו אליו: בשם החסד שעשית עימנו נעניק לך כעת משאלה. אלא שהסוסים, כמו סוסים, יודעים להגשים רק חמישה סוגי משאלות. דרגו את הבחירה של יאיר בין חמש המשאלות הבאות:" }
+    ],
+    5: [
+      { text: "אין נפש העולל התמים כנפש המסוכסכת של האדם שהוכה ע״י מוראות העולם. יאיר הציל את התינוק." },
+      { img: "person5.png" },
+      { text: "ואז, כמו מתוך סיפור אגדה, פצה התינוק פיו וכך אמר: בשם החסד שעשית עימי אתן לך כעת משאלה. אלא שהיה זה תינוק שיודע להגשים רק חמישה סוגי משאלות. דרגו את הבחירה של יאיר בין חמש המשאלות הבאות:" }
+    ]
+  },
+  wishTexts: [
+    "אין יותר מלחמות",
+    "לפגוש את אלוהים לדקה",
+    "מוציאים לו קנקים פעמיים ביום למשך כל חייו",
+    "לחזור לגיל 30 עם הידע שיש לו עכשיו",
+    "להוסיף עשור נוסף בין 40 ל-50"
+  ],
+  revengeTexts: [
+    "יאיר קיבל מיד את משאלתו",
+    "אך אז הגיעו כל אותם הארבעה אשר בחר שלא להצילם. הם אמנם מתו כולם אך רוחותיהם עוד שרצו במסדרונות המחלקה, לא מוצאות מנוח. בכעסם כי רב הודיעו לו על נקמתם הקרבה.",
+    "אבל אז מתוך פרץ רחמים בלתי מוסבר, החליטו פה אחד כי לא יענישוהו בעונש הנורא מכל.",
+    "לפיכך, העלו בפניו 5 הצעות לנקמות משונות, וביקשו שידרגן. מן הסבירה ביותר אל הנוראית ביותר.",
+    "דרגו עבור יאיר את בחירתו:"
+  ],
+  revengeImg: "happy.png",
+  revengeOptions: [
+    "כל חייו יוכל לפתור רק שאלה אחת מתוך 20 השאלות, וזו תהיה זו המופיעה בכותרת",
+    "חבר קופץ לביקור בלי להודיע",
+    "האינטרנט שלו בבית ובכל מקום אחר ממש איטי למשך שבוע",
+    "עושים לו מסיבת הפתעה",
+    "במקום ספה יהיה לו ספסל"
+  ],
+  curseText: "אז לחשו הנשמות המתות את לחש הקללה שלהן. לחש אשר יזכר עוד לשנים רבות. זה היה בערך כך: \nזוהי נקמתנו - הנשמות העתיקות, \nננקום ביאיר - נכה בו מכות, \nעל שלא הצילנו וככה הכזיב, \nהקסם אגב  - עובד רק בתל אביב.",
+  stationFollowUp: {
+    1: [
+      { text: "יאיר נכנס למכונת הטלפורט. המידע אודות כל מולקולה בגופו נשמר על כונן, ונשלח על סיב אופטי לירושלים, שם הוא יודפס מחדש." },
+      { img: "teleport.png" },
+      { text: "האות כבר נשלח והמכונה עומדת להשמיד את העותק של יאיר שנמצא בתל אביב. אך רגע לפני כן מתריעה המכונה על בעיה. שלושה טרנזיסטורים חסרים, וההעתקה לא תוכל להסתיים בהצלחה. אך הפעולה כבר החלה ואין דרך חזרה" }
+    ],
+    2: [
+      { text: "יאיר נשכב בתוך מכונת ההקפאה והתהליך, שאורכו דקות ספורות, מתחיל." },
+      { img: "freezer.png" },
+      { text: "הרגליים הוקפאו, וגם הידיים, כעבור שתי דקות רוב האיברים הפנימיים קפואים לחלוטין גם הם. כעת השלב האחרון: הקפאת המוח. אלא שצצה בעיה במכונת ההקפאה. כמה אטומים במולקולות הקרח איבדו שני אלקטרונים, בתהליך נדיר אך אפשרי. ההקפאה, כך נאמר כעת, לא תוכל להסתיים בהצלחה. לרוע המזל, הפעולה החלה ואין עוד דרך חזרה." }
+    ],
+    3: [
+      { text: "מכונת ההזרעה מייצרת עותק גנטי ממנו ניתן לייצר את יאיר בדיוק מושלם." },
+      { img: "gene.png" },
+      { text: "אלא שלאחר העתקה במתקן הגנטי, מסתבר שנוצרה טעות אלגוריתמית, והוחדרו פיסות של ג׳אנק ד.נ.א לתוך מיטוכונדריה כרומוזונלית שלא הייתה מוכרת עד עתה למדע. התהליך, לרוע המזל, לא יוכל להסתיים בהצלחה. אך הפעולה כבר החלה ואין דרך חזרה." }
+    ],
+    4: [
+      { text: "יאיר עולה אל הקפסולה המשגרת. הוא יתבונן בעולם מאט עד קפיאת הזמן, אך מנגד, העולם יתבונן בו עצמו כקפוא בזמן." },
+      { img: "light.png" },
+      { text: "הקפסולה נעולה ולא ניתנת יותר לפתיחה. אלא שאז מתקבלות חדשות על בעיה. עצם כבד מאוד נתגלה בדיוק על מסלול השיגור. זהו עצם שמסוגל להאיץ את הגוף מעבר למהירות האור. הוא לבטח יעורר בעיה בהעברה, והתהליך לא יוכל להסתיים בהצלחה. אלא שהפעולה כבר החלה ואין דרך חזרה." }
+    ],
+    5: [
+      { text: "יאיר עולה על המונית, לא בלי חשש, אך די בטוח בעצמו." },
+      { img: "taxi.png" },
+      { text: "אלא שהנהג מתגלה כאשף שכנוע ממעלה ראשונה. כמנגנון הגנה ראשוני יאיר מחליט בליבו שלא לאפשר אף שינוי בעמדה הפוליטית שלו ויהי מה. אך טיעוני הנהג עוצמתיים ביותר. חסימת התודעה הפוליטית מנתבת את כל האנרגיה שלהם אל מחוזות אחרים. נראה שאין מנוס, וגם אם לא יושפעו דעותיו של יאיר, משהו בנפשו או בגופו יתעוות עד תום הנסיעה." }
+    ]
+  },
+  damageIntro: "את הנעשה אמנם אין להשיב, אבל נזקים אפשר למזער. בעזרת מניפולציות נפשיות וטכניות מבין יאיר שאפשר לבחור היכן ומה תהיה הפגיעה. חישוביו מלמדים אותו שיש חמש פגיעות אפשריות, ועליו לבחור באחת. אנא דרגו עבור יאיר את הפגיעה מהנוראית פחות אל הנוראית ביותר:",
+  damageOptions: [
+    "בתום הנסיעה הכל נותר על מקומו אבל הפרצוף נהיה קצת uncanny valley",
+    "יש lag קבוע (כחצי שניה) בין התודעה לבין הגוף",
+    "ב-4 אחוזים מהזמן יאיר מאבד את היכולת להבחין בין זכרונות לבין תוכניות בטווח הקצר",
+    "חוש הכיוון של יאיר נעשה תלוי ב-100 אחוז ב-GPS",
+    "מרגע שיגיע ליעד יהפוך יאיר ל-evil gay person"
+  ],
+  jerusalemTransition: "לאחר שנבחר הפגם הרצוי נשלח כעת יאיר סוף סוף אל העיר ירושלים, העיר בה לחש קללת הרוחות אינו פוגע באיש.",
+  locationMessages: {
+    "בית הכנסת הגדול": [
+      { img: "rabbi.png" },
+      { text: "בבית הכנסת פגש יאיר את הרבי, ושאל לעצת החכם. עצתו הייתה ברורה: אל נא תתרגש, המשך בחייך כרגיל. לך לעבוד." }
+    ],
+    "בית אריאלה": [
+      { img: "library.png" },
+      { text: "בספריית העיון קרא יאיר שעות ארוכות, וכל שהעלה היה העצה הבאה: אל נא תתרגש. המשך בחייך כרגיל, דברים יבואו על מקומם. הכי חשוב - להמשיך בשגרה. לכן, צא לעבוד." }
+    ],
+    "חברים בפארק המסילה": [
+      { img: "park.png" },
+      { text: "יאיר פגש את חבריו בפארק המסילה ושיתף אותם בתלאותיו. כדרכם, לא יכלו לייעץ בנושאים ממין זה, והפצירו בו שלא יתרגש מן הנעשה לעת עתה. עוד המליצו לו לסור לעבודתו, לבל מחשבות סרק יתרוצצו בראשו" }
+    ],
+    "GPT center": [
+      { img: "chat.png" },
+      { text: "אחרי שיחה ארוכה עם הצ׳אט, הבין יאיר כי אפילו הבינה העליונה לא שמעה מעולם דבר על שד התודעה. העניין נתפס בעיניה כהלצה ותו לא. המלצתה, לכן, הייתה ברורה וחותכת: שכח מזה. לך למקום עבודתך, וחזור לחיי השגרה." }
+    ],
+    "בית": [
+      { img: "home.png" },
+      { text: "טרוד מחשבות פנה יאיר לביתו, ושקע בשקעו למשך שעות ארוכות. מחשבות התרוצצו בראשו ללא הרף, אך הדבר לא היה זר לו. לבסוף, ומשלא מצא פתרון לצרתו, גמר אומר בליבו לשים פעמיו למקום בו בעיותיו שלו מחווירות בצל בעיותיהם של אחרים. מקום עבודתו." }
+    ],
+    "איכילוב": [
+      { img: "hospital1.png" },
+      { text: "בבית החולים המתינו לו מטופלים רבים, חמישה מהם על ערש דווי. אך אבוי! נותרה תרופה אחת בלבד, ויש להחליט למי לתתה. יאיר מתלבט קלות, אך ברור לו מה סדר העדיפויות שלו בכל מקרה. שנים של לימודי רפואה הכינו אותו בדיוק למצב הזה" },
+      { text: "דרגו את בחירתו של יאיר את מי להציל" },
+      { text: "מטופל טוב לב אך ככל הנראה חסר סיכויים לשרוד בכל מקרה" },
+      { text: "אדם עם פוטנציאל גבוה להחליף את ביבי, ולהיות מדהים" },
+      { text: "אדם ממש מניוק, אבל בודאות יכיר ליאיר את אהבת חייו" },
+      { text: "אוכלוסיית כל הסוסים בעולם" },
+      { text: "תינוק" },
+      { buttons: [
+        "מטופל טוב לב אך ככל הנראה חסר סיכויים לשרוד בכל מקרה",
+        "אדם עם פוטנציאל גבוה להחליף את ביבי, ולהיות מדהים",
+        "אדם ממש מניוק, אבל בודאות יכיר ליאיר את אהבת חייו",
+        "אוכלוסיית כל הסוסים בעולם",
+        "תינוק"
+      ], action: "hospitalChoice" }
+    ],
+    "התחנה המרכזית": [
+      { text: "בריצה, ומבלי להביט לאחור, מגיע יאיר לתחנה המרכזית. הלילה כבר העמיק והתחנה ריקה מאדם. על הכסא בקומה השביעית יושב אדם, עיניו עצומות, בגדיו מרוטים. הוא מחזיק בידו נקבן כרטיסים. זהו כרטיסן הלילה הידוע לשמצה. עד עכשיו שמו עלה רק בסיפורים מסמרי שיער, ופניו היו מוכרים רק מקלסתרונים בחדשות.\nבאין ברירה, פונה אליו יאיר ושואל היכן האוטובוס לירושלים." },
+      { img: "station.png" },
+      { text: "הא הא הא, צוחק כרטיסן הלילה. קולו מהדהד בין קירות המבנה הנטוש, מבריח כמה תנשמות זקנות. הלילה אף אוטובוס כבר לא יצא. צי הנהגים מוקצה כולו לצורך טקסי יום השואה של משרד התחבורה. אך אם תרצה, יש חמש דרכים אחרות להגיע לעיר הבירה בלילה שכזה. אלא שכל אחת נושאת עימה את סיכוניה שלה. האחריות כולה עליך." },
+      { text: "טלפורטציה, על כל המשתמע מכך." },
+      { text: "הקפאה בנקודת המוצא והפשרה בנקודת היעד" },
+      { text: "השמדה בנקודת המוצא וגידול מחדש דרך זרע בנקודת היעד" },
+      { text: "שיגור על גבי גל אור" },
+      { text: "נסיעה במונית עם נהג שהוא אמן שכנוע ימני" },
+      { buttons: [
+        "טלפורטציה, על כל המשתמע מכך.",
+        "הקפאה בנקודת המוצא והפשרה בנקודת היעד",
+        "השמדה בנקודת המוצא וגידול מחדש דרך זרע בנקודת היעד",
+        "שיגור על גבי גל אור",
+        "נסיעה במונית עם נהג שהוא אמן שכנוע ימני"
+      ], action: "stationChoice" }
+    ],
+    "ירושלים": [
+      { text: "כדרכו בקודש, מיד עם הגעתו, צועד יאיר אל הכותל המערבי. עקב פגיעתו הדרך כלל אינה קלה. הוא לא רגיל למצבו החדש. אף על פי כן, בסופו של דבר הוא מצליח להגיע אל היעד" },
+      { img: "kotel1.png" },
+      { text: "ואז, כמנהגו בכל ביקור בכותל, סוקר יאיר בעיניו את כל הפתקים אחד אחד, עד אשר הוא רואה פתק המושך את עיניו במיוחד" },
+      { img: "kotel2.png" },
+      { text: "הוא מוציא את הפתק ומביט בו, עיניו מצועפות" },
+      { img: "kotel3.png" },
+      { text: "וכך כתוב:" },
+      { img: "kotel4.png", text: "כל משמעות שתמצא לחייך תהיה מעשה ידיך בלבד\nהבעיה תיפתר אם פשוט תפעל" }
+    ]
+  }
+};
+
+let storyData;
+try { storyData = JSON.parse(localStorage.getItem("storyData")); } catch(e) { storyData = null; }
+if (!storyData) { storyData = JSON.parse(JSON.stringify(defaultStoryData)); localStorage.setItem("storyData", JSON.stringify(storyData)); }
+function saveStoryData() { localStorage.setItem("storyData", JSON.stringify(storyData)); }
+
+/* ── Game level / location locking ── */
+let gameLevel = 1;
+
+const levelLocations = {
+  1: ["בית הכנסת הגדול", "בית אריאלה", "חברים בפארק המסילה", "GPT center", "בית"],
+  2: ["איכילוב"],
+  3: ["התחנה המרכזית", "ירושלים", "בית"],
+};
+
+function isLocationUnlocked(name) {
+  return (levelLocations[gameLevel] || []).includes(name);
+}
+
+function buildPages(rawPages) {
+  return rawPages.map(page => {
+    if (page.buttons && page.action) {
+      const copy = Object.assign({}, page);
+      if (page.action === "hospitalChoice") {
+        copy.rankingId = "hospital";
+        copy.onSelect = (choice) => { hospitalChoice = choice; showHospitalFollowUp(choice); };
+      } else if (page.action === "stationChoice") {
+        copy.rankingId = "station";
+        copy.onSelect = (choice) => { showStationFollowUp(choice); };
+      }
+      return copy;
+    }
+    return page;
+  });
+}
+
+function getWishPages() {
+  const s = storyData;
+  const pages = s.wishTexts.map(t => ({ text: t }));
+  pages.push({ buttons: [...s.wishTexts], rankingId: "wish", onSelect: (choice) => { wishChoice = choice; showRevengeSequence(); }});
+  return pages;
+}
+
+function getRevengePages() {
+  const s = storyData;
+  const pages = [
+    { text: s.revengeTexts[0] },
+    { img: s.revengeImg },
+  ];
+  for (let i = 1; i < s.revengeTexts.length; i++) pages.push({ text: s.revengeTexts[i] });
+  s.revengeOptions.forEach(t => pages.push({ text: t }));
+  pages.push({ buttons: [...s.revengeOptions], rankingId: "revenge", onSelect: () => { showCurseSequence(); }});
+  return pages;
+}
+
+function getDamagePages() {
+  const s = storyData;
+  const pages = [{ text: s.damageIntro }];
+  s.damageOptions.forEach(t => pages.push({ text: t }));
+  pages.push({ buttons: [...s.damageOptions], rankingId: "damage", onSelect: () => { showJerusalemTransition(); }});
+  return pages;
+}
+
+function showCurseSequence() {
+  setTimeout(() => {
+    showMsgFrame([{ text: storyData.curseText }], () => { gameLevel = 3; });
+  }, 600);
+}
+
+function showRevengeSequence() {
+  setTimeout(() => { showMsgFrame(getRevengePages()); }, 600);
+}
+
+function showHospitalFollowUp(choice) {
+  const pages = storyData.hospitalFollowUp[choice];
+  if (pages) {
+    const allPages = [...pages, ...getWishPages()];
+    setTimeout(() => { showMsgFrame(allPages); }, 600);
+  }
+}
+
+function showJerusalemTransition() {
+  setTimeout(() => {
+    showMsgFrame([
+      { text: storyData.jerusalemTransition }
+    ], () => {
+      setTimeout(() => { moveToLocation("ירושלים"); }, 500);
+    });
+  }, 600);
+}
+
+function showStationFollowUp(choice) {
+  const pages = storyData.stationFollowUp[choice];
+  if (pages) {
+    const allPages = [...pages, ...getDamagePages()];
+    setTimeout(() => { showMsgFrame(allPages); }, 600);
+  }
+}
+
+function getLocationMessages(name) {
+  const raw = storyData.locationMessages[name];
+  if (!raw) return null;
+  return buildPages(raw);
+}
+
+/* ── Story Editor ── */
+const storyEditorModal = document.getElementById("storyEditorModal");
+const storyEditorContent = document.getElementById("storyEditorContent");
+
+function flattenPageText(page) {
+  const parts = [];
+  if (page.text) parts.push("text: " + page.text);
+  if (page.img) parts.push("img: " + page.img);
+  if (page.buttons) parts.push("buttons: " + page.buttons.join(" | "));
+  return parts.join("\n");
+}
+
+function openStoryEditor() {
+  storyEditorContent.innerHTML = "";
+  const s = storyData;
+
+  function addSection(title, id) {
+    const h = document.createElement("h4");
+    h.textContent = title;
+    h.style.cssText = "margin:18px 0 6px; color:#ff6b6b; font-size:15px;";
+    storyEditorContent.appendChild(h);
+    return id;
+  }
+
+  function addTextarea(key, value, rows) {
+    const ta = document.createElement("textarea");
+    ta.dataset.key = key;
+    ta.value = value;
+    ta.rows = rows || 3;
+    ta.style.cssText = "width:100%; background:#111; color:#f3f4f6; border:1px solid #444; border-radius:8px; padding:10px; font-size:14px; direction:rtl; resize:vertical; font-family:inherit; margin-bottom:8px;";
+    storyEditorContent.appendChild(ta);
+  }
+
+  addSection("Intro Messages");
+  s.introMessages.forEach((p, i) => {
+    addTextarea("introMessages." + i + ".text", p.text || "", 3);
+  });
+
+  Object.keys(s.locationMessages).forEach(loc => {
+    addSection("Location: " + loc);
+    s.locationMessages[loc].forEach((p, i) => {
+      if (p.text) addTextarea("loc." + loc + "." + i + ".text", p.text, 3);
+      if (p.img) addTextarea("loc." + loc + "." + i + ".img", p.img, 1);
+      if (p.buttons) addTextarea("loc." + loc + "." + i + ".buttons", p.buttons.join("\n"), p.buttons.length + 1);
+    });
+  });
+
+  Object.keys(s.hospitalFollowUp).forEach(k => {
+    addSection("Hospital path " + k);
+    s.hospitalFollowUp[k].forEach((p, i) => {
+      if (p.text) addTextarea("hosp." + k + "." + i + ".text", p.text, 3);
+      if (p.img) addTextarea("hosp." + k + "." + i + ".img", p.img, 1);
+    });
+  });
+
+  addSection("Wish options");
+  addTextarea("wishTexts", s.wishTexts.join("\n"), s.wishTexts.length + 1);
+
+  addSection("Revenge texts");
+  addTextarea("revengeImg", s.revengeImg, 1);
+  addTextarea("revengeTexts", s.revengeTexts.join("\n---\n"), 10);
+  addSection("Revenge options");
+  addTextarea("revengeOptions", s.revengeOptions.join("\n"), s.revengeOptions.length + 1);
+
+  addSection("Curse text");
+  addTextarea("curseText", s.curseText, 4);
+
+  Object.keys(s.stationFollowUp).forEach(k => {
+    addSection("Station path " + k);
+    s.stationFollowUp[k].forEach((p, i) => {
+      if (p.text) addTextarea("stat." + k + "." + i + ".text", p.text, 3);
+      if (p.img) addTextarea("stat." + k + "." + i + ".img", p.img, 1);
+    });
+  });
+
+  addSection("Damage intro");
+  addTextarea("damageIntro", s.damageIntro, 3);
+  addSection("Damage options");
+  addTextarea("damageOptions", s.damageOptions.join("\n"), s.damageOptions.length + 1);
+
+  addSection("Jerusalem transition");
+  addTextarea("jerusalemTransition", s.jerusalemTransition, 3);
+
+  storyEditorModal.style.display = "block";
+}
+
+function saveStoryEditor() {
+  const tas = storyEditorContent.querySelectorAll("textarea");
+  const s = storyData;
+
+  tas.forEach(ta => {
+    const k = ta.dataset.key;
+    const v = ta.value;
+
+    if (k.startsWith("introMessages.")) {
+      const [, idx, field] = k.split(".");
+      s.introMessages[+idx][field] = v;
+    } else if (k.startsWith("loc.")) {
+      const parts = k.split(".");
+      const field = parts.pop();
+      const idx = +parts.pop();
+      const loc = parts.slice(1).join(".");
+      if (field === "buttons") {
+        s.locationMessages[loc][idx].buttons = v.split("\n").filter(l => l.trim());
+      } else {
+        s.locationMessages[loc][idx][field] = v;
+      }
+    } else if (k.startsWith("hosp.")) {
+      const [, hk, idx, field] = k.split(".");
+      s.hospitalFollowUp[hk][+idx][field] = v;
+    } else if (k === "wishTexts") {
+      s.wishTexts = v.split("\n").filter(l => l.trim());
+    } else if (k === "revengeImg") {
+      s.revengeImg = v;
+    } else if (k === "revengeTexts") {
+      s.revengeTexts = v.split("\n---\n");
+    } else if (k === "revengeOptions") {
+      s.revengeOptions = v.split("\n").filter(l => l.trim());
+    } else if (k === "curseText") {
+      s.curseText = v;
+    } else if (k.startsWith("stat.")) {
+      const [, sk, idx, field] = k.split(".");
+      s.stationFollowUp[sk][+idx][field] = v;
+    } else if (k === "damageIntro") {
+      s.damageIntro = v;
+    } else if (k === "damageOptions") {
+      s.damageOptions = v.split("\n").filter(l => l.trim());
+    } else if (k === "jerusalemTransition") {
+      s.jerusalemTransition = v;
+    }
+  });
+
+  saveStoryData();
+  storyEditorModal.style.display = "none";
+}
+
+document.getElementById("devStoryEditBtn").addEventListener("click", openStoryEditor);
+document.getElementById("devStoryResetBtn").addEventListener("click", () => {
+  if (confirm("Reset all story content to defaults?")) {
+    storyData = JSON.parse(JSON.stringify(defaultStoryData));
+    saveStoryData();
+  }
+});
+document.getElementById("storySaveBtn").addEventListener("click", saveStoryEditor);
+document.getElementById("storyCancelBtn").addEventListener("click", () => { storyEditorModal.style.display = "none"; });
+
+/* ── Scoreboard ── */
+
+const scoreboard = document.getElementById("scoreboard");
+const sbRows = document.getElementById("sbRows");
+
+function refreshScoreboard() {
+  const scores = JSON.parse(localStorage.getItem("playerScores") || "{}");
+  const entries = Object.entries(scores);
+  if (entries.length === 0) { scoreboard.style.display = "none"; return; }
+  entries.sort((a, b) => b[1] - a[1]);
+  sbRows.innerHTML = "";
+  entries.forEach(([name, pts]) => {
+    const row = document.createElement("div");
+    row.className = "sb-row";
+    row.innerHTML = `<span class="sb-name">${name}</span><span class="sb-pts">${pts}</span>`;
+    sbRows.appendChild(row);
+  });
+  scoreboard.style.display = "block";
+}
+
+refreshScoreboard();
+
+/* ── Receive ranking results from admin panel ── */
+
+const firstChoiceLocations = [
+  "בית אריאלה",
+  "חברים בפארק המסילה",
+  "בית הכנסת הגדול",
+  "GPT center",
+  "בית"
+];
+
+const firstChoiceLabels = [
+  "לקרוא בספריה (בית אריאלה)",
+  "להתייעץ עם חברים (חברים בפארק המסילה)",
+  "להתייעץ עם הרב (בית הכנסת הגדול)",
+  "לשאול את צ׳אט ג׳יפיטי (GPT center)",
+  "לשבת בשקע ולחשוב (בית)"
+];
+
+let lastRankingTimestamp = 0;
+let rankingPollInterval = null;
+
+function handleRankingResult(result) {
+  if (!pendingRankingRoundId || result.roundId !== pendingRankingRoundId) return;
+  if (result.timestamp && result.timestamp <= lastRankingTimestamp) return;
+  lastRankingTimestamp = result.timestamp || Date.now();
+
+  stopRankingPoll();
+  refreshScoreboard();
+  rankingWaitBanner.style.display = "none";
+
+  if (result.roundId === "firstChoice") {
+    pendingRankingCallback = null;
+    pendingRankingRoundId = null;
+    waitingForFirstChoice = false;
+    localStorage.removeItem("rankingActive");
+
+    if (result.winner) {
+      const winnerLabel = firstChoiceLabels[result.winner - 1];
+      closeMsgFrame();
+      setTimeout(() => {
+        showMsgFrame([{ text: "הבחירה של כולם:\n" + winnerLabel }]);
+      }, 600);
+    } else if (result.tiedOptions && result.tiedOptions.length > 0) {
+      const tiedTexts = result.tiedOptions.map(i => firstChoiceLabels[i - 1]).join("\n");
+      closeMsgFrame();
+      setTimeout(() => {
+        showMsgFrame([{ text: "תיקו! האפשרויות:\n" + tiedTexts + "\n\nהכריעו יחד ולחצו על המיקום במפה" }]);
+      }, 600);
+    }
+    return;
+  }
+
+  const savedCallback = pendingRankingCallback;
+  const currentPage = msgQueue[msgIndex];
+
+  pendingRankingCallback = null;
+  pendingRankingRoundId = null;
+  localStorage.removeItem("rankingActive");
+
+  const allBtns = currentPage.buttons || [];
+  let infoText;
+  if (result.winner) {
+    const winnerText = allBtns[result.winner - 1] || "";
+    infoText = "הבחירה של כולם:\n" + winnerText;
+  } else if (result.tiedOptions && result.tiedOptions.length > 0) {
+    const tiedTexts = result.tiedOptions.map(i => allBtns[i - 1]).join("\n");
+    infoText = "תיקו! האפשרויות:\n" + tiedTexts;
+  }
+
+  closeMsgFrame();
+  setTimeout(() => {
+    const pages = [];
+    if (infoText) pages.push({ text: infoText });
+    pages.push({
+      buttons: [...allBtns],
+      onSelect: (choice) => {
+        if (savedCallback) savedCallback(choice);
+      }
+    });
+    showMsgFrame(pages);
+  }, 600);
+}
+
+function pollForRankingResult() {
+  const raw = localStorage.getItem("rankingResult");
+  if (!raw) return;
+  try {
+    const result = JSON.parse(raw);
+    handleRankingResult(result);
+  } catch(e) {}
+  refreshScoreboard();
+}
+
+function startRankingPoll() {
+  stopRankingPoll();
+  rankingPollInterval = setInterval(pollForRankingResult, 500);
+}
+
+function stopRankingPoll() {
+  if (rankingPollInterval) { clearInterval(rankingPollInterval); rankingPollInterval = null; }
+}
+
+window.addEventListener("storage", (e) => {
+  if (e.key === "playerScores") refreshScoreboard();
+  if (e.key === "rankingResult" && e.newValue) {
+    try {
+      handleRankingResult(JSON.parse(e.newValue));
+    } catch(err) {}
+  }
+});
+
+async function moveToLocation(name) {
+  const target = devPoints.find(pt => pt.name === name);
+  if (!target || !charPos) return;
+  const dest = locationCenter(target);
+  const path = findPathAlongRoads(charPos.x, charPos.y, dest.x, dest.y);
+  if (!path) return;
+  isMoving = true;
+  await animateAlongPath(path);
+  const lastPt = path[path.length - 1];
+  charPos = { x: lastPt.x, y: lastPt.y };
+  isMoving = false;
+  const locPages = getLocationMessages(target.name);
+  if (locPages) {
+    setTimeout(() => {
+      showMsgFrame(locPages);
+    }, 1000);
+  }
+}
+
+const playClickLayer = document.getElementById("playClickLayer");
+
+let visitedHomeLevel1 = false;
+
+playClickLayer.addEventListener("click", async (e) => {
+  if (msgActive) return;
+  if (youAreHereVisible) return;
+  if (devMode || isMoving || !charPos) return;
+
+  const { mapX, mapY } = toMapCoords(e.clientX, e.clientY);
+
+  const target = devPoints.find(pt => isInsideArea(mapX, mapY, pt));
+  if (!target) {
+    statusPill.textContent = "Click on a marked location to move there.";
+    return;
+  }
+  if (!isLocationUnlocked(target.name)) return;
+
+  if (gameLevel === 3 && target.name === "ירושלים") {
+    showMsgFrame([{ text: "זה בהחלט רחוק מידי כדי לצאת עכשיו ברגל" }]);
+    return;
+  }
+
+  const dest = locationCenter(target);
+  const path = findPathAlongRoads(charPos.x, charPos.y, dest.x, dest.y);
+
+  if (!path) {
+    statusPill.textContent = "No road to reach that location.";
+    return;
+  }
+
+  isMoving = true;
+  statusPill.textContent = `Moving to ${target.name}...`;
+
+  await animateAlongPath(path);
+
+  const lastPt = path[path.length - 1];
+  charPos = { x: lastPt.x, y: lastPt.y };
+  isMoving = false;
+  statusPill.textContent = `Arrived at ${target.name}.`;
+
+  if (gameLevel === 3 && target.name === "בית") {
+    setTimeout(() => {
+      showMsgFrame([{ text: "הבית עומד על תילו. האוטו לא מניע. אם לא תברח מהר מהעיר הקללה תכה במלוא עוזה" }]);
+    }, 1000);
+    return;
+  }
+
+  const locPages = getLocationMessages(target.name);
+  if (locPages) {
+    setTimeout(() => {
+      showMsgFrame(locPages, () => {
+        if (gameLevel === 1 && levelLocations[1] && levelLocations[1].includes(target.name)) {
+          if (target.name === "בית") visitedHomeLevel1 = true;
+          gameLevel = 2;
+        }
+      });
+    }, 1000);
+  }
+});
+
+closeBtn.addEventListener("click", () => { eventModal.style.display = "none"; });
+
+/* ── You Are Here indicator ── */
+
+const youAreHere = document.getElementById("youAreHere");
+let youAreHereVisible = false;
+
+function showYouAreHere() {
+  if (!charPos) return;
+  youAreHere.style.left = `${scaleX(charPos.x)}px`;
+  youAreHere.style.top = `${scaleY(charPos.y) - 96}px`;
+  youAreHere.style.display = "flex";
+  youAreHereVisible = true;
+}
+
+playClickLayer.addEventListener("click", () => {
+  if (youAreHereVisible) {
+    youAreHere.style.display = "none";
+    youAreHereVisible = false;
+    const introPages = [...storyData.introMessages];
+    if (hasPlayers()) {
+      introPages[introPages.length - 1] = Object.assign({}, introPages[introPages.length - 1], {
+        rankingWait: true,
+        rankingId: "firstChoice"
+      });
+      waitingForFirstChoice = true;
+      localStorage.setItem("rankingActive", JSON.stringify({
+        roundId: "firstChoice",
+        options: [
+          "לקרוא בספריה (בית אריאלה)",
+          "להתייעץ עם חברים (חברים בפארק המסילה)",
+          "להתייעץ עם הרב (בית הכנסת הגדול)",
+          "לשאול את צ׳אט ג׳יפיטי (GPT center)",
+          "לשבת בשקע ולחשוב (בית)"
+        ]
+      }));
+    }
+    showMsgFrame(introPages);
+  }
+}, { once: false });
+
+/* ═══════════════════════════════════════
+   REDRAW
+   ═══════════════════════════════════════ */
+
+function redraw() {
+  renderRoads();
+  placeCharacter();
+  drawPersistentLabels();
+  if (devMode) drawDevOverlays();
+}
+
+window.addEventListener("resize", redraw);
+window.addEventListener("load", redraw);
+
+/* ═══════════════════════════════════════
+   DEV MODE
+   ═══════════════════════════════════════ */
+
+let devMode = false;
+let devStep = null;
+let pendingCorner1 = null;
+let pendingCorner2 = null;
+let pendingLabel = null;
+let settingStart = false;
+let drawingRoad = false;
+let currentRoadWaypoints = [];
+
+const devToggle       = document.getElementById("devToggle");
+const devClickLayer   = document.getElementById("devClickLayer");
+const devPanel        = document.getElementById("devPanel");
+const devPointsList   = document.getElementById("devPointsList");
+const devNameModal    = document.getElementById("devNameModal");
+const devNameInput    = document.getElementById("devNameInput");
+const devCoordsInfo   = document.getElementById("devCoordsInfo");
+const devSaveBtn      = document.getElementById("devSaveBtn");
+const devCancelBtn    = document.getElementById("devCancelBtn");
+const devExportBtn    = document.getElementById("devExportBtn");
+const devCopyNotice   = document.getElementById("devCopyNotice");
+const devStepBanner   = document.getElementById("devStepBanner");
+const devSetStartBtn  = document.getElementById("devSetStartBtn");
+const devStartInfo    = document.getElementById("devStartInfo");
+const devDrawRoadBtn  = document.getElementById("devDrawRoadBtn");
+const devFinishRoadBtn = document.getElementById("devFinishRoadBtn");
+const devRoadsList    = document.getElementById("devRoadsList");
+
+let devIdCounter = devPoints.reduce((max, p) => {
+  const n = parseInt(p.id.split("_").pop(), 10);
+  return isNaN(n) ? max : Math.max(max, n);
+}, 0);
+
+function makeId(name) {
+  devIdCounter++;
+  const slug = name.toLowerCase().replace(/\s+/g, "_").replace(/[^\w\u0590-\u05FF]+/g, "_").replace(/^_|_$/g, "");
+  return (slug || "point") + "_" + devIdCounter;
+}
+
+function saveDevPoints() { localStorage.setItem("devPoints", JSON.stringify(devPoints)); }
+function saveDevRoads()  { localStorage.setItem("devRoads",  JSON.stringify(devRoads)); }
+
+function showBanner(text) { devStepBanner.textContent = text; devStepBanner.style.display = "block"; }
+function hideBanner()     { devStepBanner.style.display = "none"; }
+
+function resetDevTool() {
+  settingStart = false;
+  drawingRoad = false;
+  currentRoadWaypoints = [];
+  devSetStartBtn.classList.remove("active");
+  devSetStartBtn.textContent = "Set start position";
+  devDrawRoadBtn.classList.remove("active");
+  devDrawRoadBtn.textContent = "Draw a road";
+  devFinishRoadBtn.style.display = "none";
+  clearRoadPreview();
+}
+
+function startAddFlow() {
+  resetDevTool();
+  devStep = "corner1";
+  pendingCorner1 = null;
+  pendingCorner2 = null;
+  pendingLabel = null;
+  clearPreviews();
+  showBanner("Step 1/4: Click the first corner of the clickable area");
+}
+
+function cancelFlow() {
+  devStep = null;
+  pendingCorner1 = null;
+  pendingCorner2 = null;
+  pendingLabel = null;
+  clearPreviews();
+  hideBanner();
+  devNameModal.style.display = "none";
+  startAddFlow();
+}
+
+function toggleDevMode() {
+  devMode = !devMode;
+  devToggle.classList.toggle("active", devMode);
+  devToggle.textContent = devMode ? "EXIT DEV MODE" : "DEV MODE";
+  devClickLayer.style.display = devMode ? "block" : "none";
+  devPanel.style.display = devMode ? "block" : "none";
+  mapWrap.classList.toggle("mapWrap-devMode", devMode);
+
+  playClickLayer.style.display = devMode ? "none" : "block";
+
+  const hud = document.getElementById("hud");
+  const helpEl = document.getElementById("help");
+  hud.style.display = devMode ? "flex" : "none";
+  helpEl.style.display = devMode ? "block" : "none";
+
+  if (devMode) {
+    startAddFlow();
+    drawDevOverlays();
+    renderDevList();
+    renderRoadsList();
+    updateStartInfo();
+    renderRoads();
+  } else {
+    devStep = null;
+    resetDevTool();
+    hideBanner();
+    clearDevOverlays();
+    clearPreviews();
+    renderRoads();
+  }
+}
+
+devToggle.addEventListener("click", toggleDevMode);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "d" || e.key === "ג" || e.code === "KeyD") {
+    devToggle.style.display = (devToggle.style.display === "block") ? "none" : "block";
+  }
+});
+
+/* ── Dev previews ── */
+
+function clearPreviews() {
+  devClickLayer.querySelectorAll(".devStepPreview, .devCornerDot, .devLabelPreview").forEach(el => el.remove());
+}
+
+function drawCornerDot(x, y) {
+  const el = document.createElement("div");
+  el.className = "devCornerDot";
+  el.style.left = `${scaleX(x)}px`;
+  el.style.top  = `${scaleY(y)}px`;
+  devClickLayer.appendChild(el);
+}
+
+function drawRectPreview(x1, y1, x2, y2) {
+  const left = Math.min(x1, x2), top = Math.min(y1, y2);
+  const right = Math.max(x1, x2), bottom = Math.max(y1, y2);
+  const el = document.createElement("div");
+  el.className = "devStepPreview";
+  el.style.left   = `${scaleX(left)}px`;
+  el.style.top    = `${scaleY(top)}px`;
+  el.style.width  = `${scaleX(right - left)}px`;
+  el.style.height = `${scaleY(bottom - top)}px`;
+  devClickLayer.appendChild(el);
+}
+
+function drawLabelPreview(x, y) {
+  const el = document.createElement("div");
+  el.className = "devLabelPreview";
+  el.style.left = `${scaleX(x)}px`;
+  el.style.top  = `${scaleY(y)}px`;
+  devClickLayer.appendChild(el);
+}
+
+/* ── Road drawing preview (SVG) ── */
+
+function clearRoadPreview() {
+  roadsSvg.querySelectorAll(".roadLinePreview, .roadWaypointPreview").forEach(el => el.remove());
+}
+
+function renderRoadPreview() {
+  clearRoadPreview();
+  if (currentRoadWaypoints.length === 0) return;
+
+  if (currentRoadWaypoints.length >= 2) {
+    const d = currentRoadWaypoints.map((p, i) => `${i === 0 ? "M" : "L"}${scaleX(p.x)} ${scaleY(p.y)}`).join(" ");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    path.setAttribute("class", "roadLinePreview");
+    roadsSvg.appendChild(path);
+  }
+
+  currentRoadWaypoints.forEach(p => {
+    const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", scaleX(p.x));
+    c.setAttribute("cy", scaleY(p.y));
+    c.setAttribute("r", "4");
+    c.setAttribute("class", "roadWaypointPreview");
+    roadsSvg.appendChild(c);
+  });
+}
+
+/* ── Set start ── */
+
+devSetStartBtn.addEventListener("click", () => {
+  resetDevTool();
+  devStep = null;
+  settingStart = true;
+  devSetStartBtn.classList.add("active");
+  devSetStartBtn.textContent = "Now click the map...";
+  showBanner("Click where the character should start");
+});
+
+function updateStartInfo() {
+  if (charStart) {
+    devStartInfo.textContent = `Position: (${charStart.x}, ${charStart.y})`;
+  } else {
+    devStartInfo.textContent = "Not set yet";
+  }
+}
+
+/* ── Draw road ── */
+
+devDrawRoadBtn.addEventListener("click", () => {
+  resetDevTool();
+  devStep = null;
+  clearPreviews();
+  drawingRoad = true;
+  currentRoadWaypoints = [];
+  devDrawRoadBtn.classList.add("active");
+  devDrawRoadBtn.textContent = "Drawing... click waypoints";
+  devFinishRoadBtn.style.display = "block";
+  showBanner("Click points along the road. Press Enter or click Finish when done.");
+});
+
+devFinishRoadBtn.addEventListener("click", finishRoad);
+
+function finishRoad() {
+  if (currentRoadWaypoints.length >= 2) {
+    devRoads.push([...currentRoadWaypoints]);
+    saveDevRoads();
+    renderRoads();
+    renderRoadsList();
+  }
+  clearRoadPreview();
+  resetDevTool();
+  startAddFlow();
+}
+
+/* ── Main click handler ── */
+
+devClickLayer.addEventListener("click", (e) => {
+  if (!devMode) return;
+  const { mapX, mapY } = toMapCoords(e.clientX, e.clientY);
+
+  if (settingStart) {
+    charStart = { x: mapX, y: mapY };
+    charPos = { ...charStart };
+    localStorage.setItem("charStart", JSON.stringify(charStart));
+    placeCharacter();
+    updateStartInfo();
+    resetDevTool();
+    startAddFlow();
+    return;
+  }
+
+  if (drawingRoad) {
+    currentRoadWaypoints.push({ x: mapX, y: mapY });
+    renderRoadPreview();
+    showBanner(`Road: ${currentRoadWaypoints.length} points. Click more or press Enter/Finish.`);
+    return;
+  }
+
+  if (devStep === "corner1") {
+    pendingCorner1 = { x: mapX, y: mapY };
+    clearPreviews();
+    drawCornerDot(mapX, mapY);
+    devStep = "corner2";
+    showBanner("Step 2/4: Click the opposite corner of the clickable area");
+
+  } else if (devStep === "corner2") {
+    pendingCorner2 = { x: mapX, y: mapY };
+    clearPreviews();
+    drawRectPreview(pendingCorner1.x, pendingCorner1.y, mapX, mapY);
+    devStep = "label";
+    showBanner("Step 3/4: Click where the label should appear");
+
+  } else if (devStep === "label") {
+    pendingLabel = { x: mapX, y: mapY };
+    drawLabelPreview(mapX, mapY);
+    devStep = "name";
+    hideBanner();
+    devCoordsInfo.textContent = `Area: (${pendingCorner1.x},${pendingCorner1.y})→(${pendingCorner2.x},${pendingCorner2.y})  •  Label: (${mapX}, ${mapY})`;
+    devNameInput.value = "";
+    devNameModal.style.display = "flex";
+    setTimeout(() => devNameInput.focus(), 50);
+  }
+});
+
+/* ── Keyboard shortcuts ── */
+
+document.addEventListener("keydown", (e) => {
+  if (!devMode) return;
+  if (e.key === "Enter" && drawingRoad) {
+    e.preventDefault();
+    finishRoad();
+  }
+  if (e.key === "Escape") {
+    if (drawingRoad) {
+      clearRoadPreview();
+      resetDevTool();
+      startAddFlow();
+    } else if (devStep === "name") {
+      cancelFlow();
+    }
+  }
+});
+
+/* ── Commit point ── */
+
+function commitPoint() {
+  const name = devNameInput.value.trim();
+  if (!name || !pendingCorner1 || !pendingCorner2 || !pendingLabel) return;
+
+  devPoints.push({
+    id: makeId(name),
+    name,
+    x1: Math.min(pendingCorner1.x, pendingCorner2.x),
+    y1: Math.min(pendingCorner1.y, pendingCorner2.y),
+    x2: Math.max(pendingCorner1.x, pendingCorner2.x),
+    y2: Math.max(pendingCorner1.y, pendingCorner2.y),
+    labelX: pendingLabel.x,
+    labelY: pendingLabel.y
+  });
+
+  saveDevPoints();
+  devNameModal.style.display = "none";
+  clearPreviews();
+  drawPersistentLabels();
+  drawDevOverlays();
+  renderDevList();
+  updateHUD();
+  startAddFlow();
+}
+
+devSaveBtn.addEventListener("click", commitPoint);
+devNameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") commitPoint();
+  if (e.key === "Escape") cancelFlow();
+});
+devCancelBtn.addEventListener("click", cancelFlow);
+
+/* ── Dev overlays (area rects + label dots) ── */
+
+function drawDevOverlays() {
+  clearDevOverlays();
+  devPoints.forEach(pt => {
+    const left   = pt.x1 ?? pt.x;
+    const top    = pt.y1 ?? pt.y;
+    const right  = pt.x2 ?? (pt.x + 80);
+    const bottom = pt.y2 ?? (pt.y + 80);
+    const lx = pt.labelX ?? pt.x;
+    const ly = pt.labelY ?? pt.y;
+
+    const rect = document.createElement("div");
+    rect.className = "devAreaRect";
+    rect.style.left   = `${scaleX(left)}px`;
+    rect.style.top    = `${scaleY(top)}px`;
+    rect.style.width  = `${scaleX(right - left)}px`;
+    rect.style.height = `${scaleY(bottom - top)}px`;
+
+    const dot = document.createElement("div");
+    dot.className = "devLabelDot";
+    dot.style.left = `${scaleX(lx)}px`;
+    dot.style.top  = `${scaleY(ly)}px`;
+
+    devClickLayer.appendChild(rect);
+    devClickLayer.appendChild(dot);
+  });
+}
+
+function clearDevOverlays() {
+  devClickLayer.querySelectorAll(".devAreaRect, .devLabelDot").forEach(el => el.remove());
+}
+
+/* ── Dev list panels ── */
+
+function renderDevList() {
+  devPointsList.innerHTML = "";
+  if (devPoints.length === 0) {
+    devPointsList.innerHTML = '<div style="color:var(--muted);padding:6px 0">No points yet.</div>';
+    return;
+  }
+  devPoints.forEach((pt, i) => {
+    const row = document.createElement("div");
+    row.className = "devPointRow";
+    row.innerHTML = `<div><div class="devPointName">${pt.name}</div><div class="devPointCoords">label (${pt.labelX ?? pt.x}, ${pt.labelY ?? pt.y})</div></div>`;
+    const del = document.createElement("button");
+    del.className = "devDeleteBtn";
+    del.textContent = "×";
+    del.addEventListener("click", () => {
+      devPoints.splice(i, 1);
+      saveDevPoints();
+      drawPersistentLabels();
+      drawDevOverlays();
+      renderDevList();
+      updateHUD();
+    });
+    row.appendChild(del);
+    devPointsList.appendChild(row);
+  });
+}
+
+function renderRoadsList() {
+  devRoadsList.innerHTML = "";
+  if (devRoads.length === 0) {
+    devRoadsList.innerHTML = '<div style="color:var(--muted);padding:4px 0">No roads yet.</div>';
+    return;
+  }
+  devRoads.forEach((road, i) => {
+    const row = document.createElement("div");
+    row.className = "devRoadRow";
+    row.innerHTML = `<span>Road ${i + 1} (${road.length} pts)</span>`;
+    const del = document.createElement("button");
+    del.className = "devDeleteBtn";
+    del.textContent = "×";
+    del.addEventListener("click", () => {
+      devRoads.splice(i, 1);
+      saveDevRoads();
+      renderRoads();
+      renderRoadsList();
+    });
+    row.appendChild(del);
+    devRoadsList.appendChild(row);
+  });
+}
+
+/* ── Export ── */
+
+devExportBtn.addEventListener("click", () => {
+  const data = { points: {}, roads: devRoads, charStart };
+  devPoints.forEach(pt => {
+    data.points[pt.id] = {
+      name: pt.name,
+      x1: pt.x1, y1: pt.y1, x2: pt.x2, y2: pt.y2,
+      labelX: pt.labelX, labelY: pt.labelY
+    };
+  });
+  navigator.clipboard.writeText(JSON.stringify(data, null, 2)).then(() => {
+    devCopyNotice.style.opacity = "1";
+    setTimeout(() => { devCopyNotice.style.opacity = "0"; }, 1500);
+  });
+});
+
+/* ═══════════════════════════════════════
+   INTRO
+   ═══════════════════════════════════════ */
+
+const introOverlay = document.getElementById("introOverlay");
+const introChar = document.getElementById("introChar");
+const introHint = document.getElementById("introHint");
+const introTitle2 = document.getElementById("introTitle2");
+const introTitle3 = document.getElementById("introTitle3");
+
+character.style.display = "none";
+playClickLayer.style.display = "none";
+
+const introBigHeight = Math.min(window.innerHeight * 0.45, 400);
+const introBigWidth = introBigHeight * (224 / 356);
+introChar.style.height = introBigHeight + "px";
+introChar.style.width = introBigWidth + "px";
+introChar.style.left = (window.innerWidth / 2 - introBigWidth / 2) + "px";
+introChar.style.top = (window.innerHeight / 2 - introBigHeight / 2 + 60) + "px";
+
+let introPhase = 1;
+let introTransitioning = false;
+
+introOverlay.addEventListener("click", () => {
+  if (introPlayed || introTransitioning) return;
+
+  if (introPhase === 1) {
+    introTransitioning = true;
+    introHint.classList.add("hidden");
+    document.getElementById("introTitle").classList.add("hidden");
+    document.getElementById("introSubtitle").classList.add("hidden");
+
+    setTimeout(() => { introTitle2.classList.add("visible"); }, 800);
+    setTimeout(() => {
+      introChar.classList.remove("hidden");
+      introPhase = 2;
+      introTransitioning = false;
+    }, 1800);
+    return;
+  }
+
+  if (introPhase === 2) {
+    introTransitioning = true;
+    introTitle2.classList.remove("visible");
+    introTitle2.classList.add("hidden");
+
+    setTimeout(() => {
+      introTitle3.classList.add("visible");
+      introPhase = 3;
+      introTransitioning = false;
+    }, 800);
+    return;
+  }
+
+  // Phase 3 click → shrink character to start point
+  introPlayed = true;
+
+  introTitle3.classList.remove("visible");
+  introTitle3.classList.add("hidden");
+  introOverlay.classList.add("fading");
+  introChar.style.transition = "none";
+
+  character.style.display = "";
+  character.style.visibility = "hidden";
+  placeCharacter();
+  const charRect = character.getBoundingClientRect();
+  character.style.display = "none";
+  character.style.visibility = "";
+  introPlayed = false;
+
+  const targetLeft = charRect.left;
+  const targetTop = charRect.top;
+  const targetHeight = charRect.height;
+  const targetWidth = charRect.width;
+
+  const startLeft = parseFloat(introChar.style.left);
+  const startTop = parseFloat(introChar.style.top);
+  const startH = introBigHeight;
+  const startW = introBigWidth;
+  const duration = 4500;
+  let startTs = null;
+
+  function ease(t) {
+    return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+  }
+
+  function tick(ts) {
+    if (!startTs) startTs = ts;
+    const t = Math.min((ts - startTs) / duration, 1);
+    const p = ease(t);
+
+    const h = startH + (targetHeight - startH) * p;
+    const w = startW + (targetWidth - startW) * p;
+    const l = startLeft + (targetLeft - startLeft) * p;
+    const tp = startTop + (targetTop - startTop) * p;
+
+    introChar.style.height = h + "px";
+    introChar.style.width = w + "px";
+    introChar.style.left = l + "px";
+    introChar.style.top = tp + "px";
+
+    if (t < 1) {
+      requestAnimationFrame(tick);
+    } else {
+      introChar.remove();
+      introHint.remove();
+      introOverlay.classList.add("done");
+      introPlayed = true;
+      character.style.display = "";
+      playClickLayer.style.display = "block";
+      redraw();
+      showYouAreHere();
+    }
+  }
+
+  requestAnimationFrame(tick);
+});
+
+/* ═══════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════ */
+
+redraw();
+updateHUD();
+if (devPoints.length > 0) renderDevList();
+</script>
+</body>
+</html>

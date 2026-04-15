@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ניהול משחק - תודעה שבורה</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+<style>
+  @font-face {
+    font-family: 'Latet';
+    src: url('latet-bold.ttf') format('truetype');
+    font-weight: normal;
+    font-style: normal;
+  }
+
+  :root {
+    --bg: #0f1117;
+    --card: rgba(22, 24, 32, 0.95);
+    --border: rgba(255,255,255,0.12);
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --accent: #8b5cf6;
+    --accent2: #f5d56a;
+    --red: #ef4444;
+    --green: #22c55e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Latet', Arial, Helvetica, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    direction: rtl;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  h1 {
+    font-family: 'Latet', cursive;
+    font-size: 28px;
+    text-align: center;
+    margin-bottom: 8px;
+    color: var(--accent2);
+  }
+
+  h2 {
+    font-size: 26px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--accent2);
+  }
+
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 28px;
+    font-size: 18px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* Setup */
+  .setup-input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .setup-input-row input {
+    flex: 1;
+    padding: 10px 14px;
+    font-size: 20px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    outline: none;
+    direction: rtl;
+  }
+
+  .setup-input-row input:focus { border-color: var(--accent); }
+
+  .player-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(139, 92, 246, 0.18);
+    border: 1px solid rgba(139, 92, 246, 0.4);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .chip .remove {
+    cursor: pointer;
+    color: var(--red);
+    font-size: 20px;
+    line-height: 1;
+    margin-right: 4px;
+  }
+
+  .chip .remove:hover { opacity: 0.7; }
+
+  .btn {
+    padding: 12px 28px;
+    font-size: 20px;
+    font-weight: 700;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+
+  .btn-success {
+    background: var(--green);
+    color: white;
+  }
+
+  .btn-secondary {
+    background: rgba(255,255,255,0.1);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  /* Round selector */
+  .round-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .round-btn {
+    padding: 8px 16px;
+    font-size: 17px;
+    font-weight: 700;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .round-btn:hover { border-color: var(--accent); color: var(--text); }
+  .round-btn.active { border-color: var(--accent); background: rgba(139,92,246,0.2); color: var(--text); }
+  .round-btn.done { border-color: var(--green); color: var(--green); }
+
+  /* Option match sections */
+  .option-matches {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
+  .option-box {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    background: rgba(255,255,255,0.02);
+  }
+
+  .option-box-header {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: var(--accent2);
+  }
+
+  .player-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .player-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    font-size: 18px;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .player-check:hover { border-color: var(--accent); }
+
+  .player-check.checked {
+    background: rgba(34, 197, 94, 0.15);
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .player-check input[type="checkbox"] { display: none; }
+
+  .player-check .check-icon::before { content: "☐"; font-size: 20px; }
+  .player-check.checked .check-icon::before { content: "☑"; font-size: 20px; }
+
+  /* Results */
+  .results-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 19px;
+    margin-bottom: 16px;
+  }
+
+  .results-table th {
+    background: rgba(255,255,255,0.04);
+    padding: 10px 12px;
+    text-align: right;
+    border-bottom: 2px solid var(--border);
+    color: var(--accent2);
+  }
+
+  .results-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .results-table .points-cell {
+    font-weight: 700;
+    font-size: 22px;
+    text-align: center;
+  }
+
+  .results-table .total-cell {
+    font-weight: 700;
+    font-size: 22px;
+    text-align: center;
+    color: var(--accent);
+  }
+
+  .winner-box {
+    background: rgba(34, 197, 94, 0.1);
+    border: 2px solid var(--green);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .winner-box .label { color: var(--muted); font-size: 18px; margin-bottom: 6px; }
+  .winner-box .value { font-size: 26px; font-weight: 700; color: var(--green); }
+
+  .tie-box {
+    background: rgba(245, 213, 106, 0.1);
+    border: 2px solid var(--accent2);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+
+  .tie-box .label { color: var(--muted); font-size: 18px; margin-bottom: 6px; }
+  .tie-box .value { font-size: 22px; font-weight: 700; color: var(--accent2); line-height: 1.8; }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  .validation-msg {
+    color: var(--red);
+    font-size: 16px;
+    margin-top: 8px;
+    min-height: 20px;
+  }
+
+  .status-bar {
+    text-align: center;
+    padding: 10px;
+    font-size: 16px;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    margin-top: 20px;
+  }
+
+  .auto-detect {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 8px;
+    background: rgba(139, 92, 246, 0.15);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    font-size: 16px;
+    color: var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>תודעה שבורה</h1>
+  <div class="subtitle">ניהול משחק ודירוגים</div>
+
+  <!-- Phase 1: Player Setup -->
+  <div id="setupPhase" class="card">
+    <h2>שלב 1: הוספת שחקנים</h2>
+    <div class="setup-input-row">
+      <input id="playerInput" type="text" placeholder="שם החבר (או כמה שמות מופרדים בפסיקים)" autocomplete="off" />
+      <button class="btn btn-primary" id="addPlayerBtn">הוסף</button>
+    </div>
+    <div class="player-chips" id="playerChips"></div>
+    <div class="btn-row">
+      <button class="btn btn-success" id="startGameBtn" disabled>התחל משחק</button>
+    </div>
+  </div>
+
+  <!-- Phase 2: Rounds -->
+  <div id="roundPhase" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="margin:0">שחקנים</h2>
+        <button class="btn btn-secondary" id="resetPlayersBtn" style="padding:6px 14px;font-size:16px;">איפוס שחקנים</button>
+      </div>
+      <div class="setup-input-row">
+        <input id="playerInput2" type="text" placeholder="הוסף שחקן..." autocomplete="off" />
+        <button class="btn btn-primary" id="addPlayerBtn2" style="padding:8px 16px;">הוסף</button>
+      </div>
+      <div class="player-chips" id="playerChips2"></div>
+    </div>
+
+    <div class="card">
+      <h2>בחר סבב דירוג</h2>
+      <div class="round-selector" id="roundSelector"></div>
+      <div id="autoDetect" class="hidden" style="text-align:center;margin-top:10px;">
+        <span class="auto-detect">ממתין לסבב הבא מהמשחק...</span>
+      </div>
+    </div>
+
+    <div id="roundContent" class="hidden">
+      <div class="card">
+        <h2 id="roundTitle"></h2>
+        <h3 style="color:var(--text);margin-bottom:12px;">מי דירג כמו יאיר?</h3>
+        <div class="option-matches" id="optionMatches"></div>
+        <div class="validation-msg" id="validationMsg"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="calculateBtn">חשב תוצאות</button>
+        </div>
+      </div>
+
+      <div id="resultsSection" class="hidden">
+        <div class="card">
+          <h2>תוצאות</h2>
+          <div id="winnerDisplay"></div>
+          <table class="results-table" id="resultsTable"></table>
+          <div class="btn-row">
+            <button class="btn btn-success" id="sendToGameBtn">שלח למשחק</button>
+            <button class="btn btn-secondary" id="backToRoundsBtn">חזרה לסבבים</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">פתח את game.html בחלון הפרויקטור</div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   CONSTANTS
+   ═══════════════════════════════════════ */
+
+const ROUNDS = {
+  firstChoice: {
+    title: "לאן יפנה יאיר? (הבחירה הראשונה)",
+    options: [
+      "לקרוא בספריה (בית אריאלה)",
+      "להתייעץ עם חברים (חברים בפארק המסילה)",
+      "להתייעץ עם הרב (בית הכנסת הגדול)",
+      "לשאול את צ׳אט ג׳יפיטי (GPT center)",
+      "לשבת בשקע ולחשוב (בית)"
+    ]
+  },
+  hospital: {
+    title: "מי להציל? (איכילוב)",
+    options: [
+      "מטופל טוב לב אך ככל הנראה חסר סיכויים לשרוד בכל מקרה",
+      "אדם עם פוטנציאל גבוה להחליף את ביבי, ולהיות מדהים",
+      "אדם ממש מניוק, אבל בודאות יכיר ליאיר את אהבת חייו",
+      "אוכלוסיית כל הסוסים בעולם",
+      "תינוק"
+    ]
+  },
+  wish: {
+    title: "בחירת משאלה",
+    options: [
+      "אין יותר מלחמות",
+      "לפגוש את אלוהים לדקה",
+      "מוציאים לו קנקים פעמיים ביום למשך כל חייו",
+      "לחזור לגיל 30 עם הידע שיש לו עכשיו",
+      "להוסיף עשור נוסף בין 40 ל-50"
+    ]
+  },
+  revenge: {
+    title: "בחירת נקמה",
+    options: [
+      "כל חייו יוכל לפתור רק שאלה אחת מתוך 20 השאלות, וזו תהיה זו המופיעה בכותרת",
+      "חבר קופץ לביקור בלי להודיע",
+      "האינטרנט שלו בבית ובכל מקום אחר ממש איטי למשך שבוע",
+      "עושים לו מסיבת הפתעה",
+      "במקום ספה יהיה לו ספסל"
+    ]
+  },
+  station: {
+    title: "דרך הנסיעה (התחנה המרכזית)",
+    options: [
+      "טלפורטציה, על כל המשתמע מכך.",
+      "הקפאה בנקודת המוצא והפשרה בנקודת היעד",
+      "השמדה בנקודת המוצא וגידול מחדש דרך זרע בנקודת היעד",
+      "שיגור על גבי גל אור",
+      "נסיעה במונית עם נהג שהוא אמן שכנוע ימני"
+    ]
+  },
+  damage: {
+    title: "בחירת פגיעה",
+    options: [
+      "בתום הנסיעה הכל נותר על מקומו אבל הפרצוף נהיה קצת uncanny valley",
+      "יש lag קבוע (כחצי שניה) בין התודעה לבין הגוף",
+      "ב-4 אחוזים מהזמן יאיר מאבד את היכולת להבחין בין זכרונות לבין תוכניות בטווח הקצר",
+      "חוש הכיוון של יאיר נעשה תלוי ב-100 אחוז ב-GPS",
+      "מרגע שיגיע ליעד יהפוך יאיר ל-evil gay person"
+    ]
+  }
+};
+
+const ROUND_ORDER = ["firstChoice", "hospital", "wish", "revenge", "station", "damage"];
+
+/* ═══════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════ */
+
+let players = JSON.parse(localStorage.getItem("players") || "[]");
+let playerScores = JSON.parse(localStorage.getItem("playerScores") || "{}");
+let completedRounds = JSON.parse(localStorage.getItem("completedRounds") || "[]");
+let currentRound = null;
+let currentResult = null;
+
+/* ═══════════════════════════════════════
+   ALL DOM REFS (must be before any logic)
+   ═══════════════════════════════════════ */
+
+const playerInput = document.getElementById("playerInput");
+const addPlayerBtn = document.getElementById("addPlayerBtn");
+const playerChips = document.getElementById("playerChips");
+const startGameBtn = document.getElementById("startGameBtn");
+const setupPhase = document.getElementById("setupPhase");
+const roundPhase = document.getElementById("roundPhase");
+const playerInput2 = document.getElementById("playerInput2");
+const addPlayerBtn2 = document.getElementById("addPlayerBtn2");
+const playerChips2 = document.getElementById("playerChips2");
+const resetPlayersBtn = document.getElementById("resetPlayersBtn");
+const roundSelector = document.getElementById("roundSelector");
+const roundContent = document.getElementById("roundContent");
+const roundTitle = document.getElementById("roundTitle");
+const optionMatches = document.getElementById("optionMatches");
+const calculateBtn = document.getElementById("calculateBtn");
+const validationMsg = document.getElementById("validationMsg");
+const resultsSection = document.getElementById("resultsSection");
+const resultsTable = document.getElementById("resultsTable");
+const winnerDisplay = document.getElementById("winnerDisplay");
+const sendToGameBtn = document.getElementById("sendToGameBtn");
+const backToRoundsBtn = document.getElementById("backToRoundsBtn");
+const autoDetect = document.getElementById("autoDetect");
+const statusBar = document.getElementById("statusBar");
+
+/* ═══════════════════════════════════════
+   FUNCTIONS
+   ═══════════════════════════════════════ */
+
+function renderChips() {
+  playerChips.innerHTML = "";
+  players.forEach((name, i) => {
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.innerHTML = `${name}<span class="remove" data-idx="${i}">&times;</span>`;
+    playerChips.appendChild(chip);
+  });
+  startGameBtn.disabled = players.length < 2;
+}
+
+function renderChips2() {
+  playerChips2.innerHTML = "";
+  players.forEach((name, i) => {
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.innerHTML = `${name}<span class="remove2" data-idx="${i}">&times;</span>`;
+    playerChips2.appendChild(chip);
+  });
+}
+
+function addPlayers() {
+  const raw = playerInput.value.trim();
+  if (!raw) return;
+  const names = raw.split(/[,،]/).map(n => n.trim()).filter(n => n && !players.includes(n));
+  players.push(...names);
+  names.forEach(n => { if (!(n in playerScores)) playerScores[n] = 0; });
+  localStorage.setItem("players", JSON.stringify(players));
+  localStorage.setItem("playerScores", JSON.stringify(playerScores));
+  playerInput.value = "";
+  renderChips();
+}
+
+function addPlayers2() {
+  const raw = playerInput2.value.trim();
+  if (!raw) return;
+  const names = raw.split(/[,،]/).map(n => n.trim()).filter(n => n && !players.includes(n));
+  players.push(...names);
+  names.forEach(n => { if (!(n in playerScores)) playerScores[n] = 0; });
+  localStorage.setItem("players", JSON.stringify(players));
+  localStorage.setItem("playerScores", JSON.stringify(playerScores));
+  playerInput2.value = "";
+  renderChips2();
+  if (currentRound) buildRankingTable(currentRound);
+}
+
+function fullReset() {
+  players = [];
+  playerScores = {};
+  completedRounds = [];
+  currentRound = null;
+  currentResult = null;
+  localStorage.removeItem("players");
+  localStorage.removeItem("playerScores");
+  localStorage.removeItem("completedRounds");
+  localStorage.removeItem("rankingActive");
+  localStorage.removeItem("rankingResult");
+  roundContent.classList.add("hidden");
+  resultsSection.classList.add("hidden");
+  roundPhase.classList.add("hidden");
+  setupPhase.classList.remove("hidden");
+  renderChips();
+  renderChips2();
+  roundSelector.innerHTML = "";
+}
+
+function renderRoundSelector() {
+  roundSelector.innerHTML = "";
+  ROUND_ORDER.forEach(id => {
+    const btn = document.createElement("button");
+    btn.className = "round-btn" + (completedRounds.includes(id) ? " done" : "");
+    btn.textContent = ROUNDS[id].title;
+    btn.dataset.round = id;
+    btn.addEventListener("click", () => selectRound(id));
+    roundSelector.appendChild(btn);
+  });
+}
+
+function selectRound(id) {
+  currentRound = id;
+  currentResult = null;
+  resultsSection.classList.add("hidden");
+  roundContent.classList.remove("hidden");
+  roundTitle.textContent = ROUNDS[id].title;
+
+  roundSelector.querySelectorAll(".round-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.round === id);
+  });
+
+  buildRankingTable(id);
+  validationMsg.textContent = "";
+}
+
+function buildRankingTable(roundId) {
+  const round = ROUNDS[roundId];
+  const opts = round.options;
+
+  let matchHtml = "";
+  opts.forEach((opt, i) => {
+    matchHtml += `<div class="option-box" data-opt="${i}">
+      <div class="option-box-header">${i + 1}. ${opt}</div>
+      <div class="player-checks">`;
+    players.forEach(name => {
+      matchHtml += `<label class="player-check" data-player="${name}" data-opt="${i}">
+        <input type="checkbox" />
+        <span class="check-icon"></span>
+        ${name}
+      </label>`;
+    });
+    matchHtml += `</div></div>`;
+  });
+  optionMatches.innerHTML = matchHtml;
+
+  optionMatches.querySelectorAll(".player-check").forEach(label => {
+    label.addEventListener("click", () => {
+      const cb = label.querySelector("input[type=checkbox]");
+      cb.checked = !cb.checked;
+      label.classList.toggle("checked", cb.checked);
+    });
+  });
+}
+
+function showResults(roundScores, options, optionMatchCounts, winners) {
+  resultsSection.classList.remove("hidden");
+
+  if (winners.length === 1) {
+    winnerDisplay.innerHTML = `<div class="winner-box">
+      <div class="label">האפשרות שנבחרה (${optionMatchCounts[winners[0]]} התאמות):</div>
+      <div class="value">${options[winners[0]]}</div>
+    </div>`;
+  } else {
+    const tiedTexts = winners.map(i => `${i + 1}. ${options[i]} (${optionMatchCounts[i]} התאמות)`).join("<br>");
+    winnerDisplay.innerHTML = `<div class="tie-box">
+      <div class="label">תיקו! האפשרויות המובילות:</div>
+      <div class="value">${tiedTexts}</div>
+    </div>`;
+  }
+
+  let html = "<thead><tr><th>שחקן</th><th>התאמות בסבב</th><th>סה״כ</th></tr></thead><tbody>";
+  const sorted = [...players].sort((a, b) => (playerScores[b] || 0) - (playerScores[a] || 0));
+  sorted.forEach(name => {
+    html += `<tr>
+      <td>${name}</td>
+      <td class="points-cell">${roundScores[name]}</td>
+      <td class="total-cell">${playerScores[name] || 0}</td>
+    </tr>`;
+  });
+  html += "</tbody>";
+  resultsTable.innerHTML = html;
+}
+
+function listenForActiveRound() {
+  checkActiveRound();
+  window.addEventListener("storage", (e) => {
+    if (e.key === "rankingActive") checkActiveRound();
+  });
+}
+
+function checkActiveRound() {
+  const active = JSON.parse(localStorage.getItem("rankingActive") || "null");
+  if (active && active.roundId && !currentRound) {
+    autoDetect.classList.add("hidden");
+    selectRound(active.roundId);
+    statusBar.textContent = `סבב "${ROUNDS[active.roundId].title}" התחיל במשחק`;
+  } else if (!currentRound) {
+    autoDetect.classList.remove("hidden");
+  }
+}
+
+/* ═══════════════════════════════════════
+   EVENT LISTENERS
+   ═══════════════════════════════════════ */
+
+addPlayerBtn.addEventListener("click", addPlayers);
+playerInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addPlayers(); });
+
+playerChips.addEventListener("click", (e) => {
+  if (e.target.classList.contains("remove")) {
+    const idx = +e.target.dataset.idx;
+    const removed = players.splice(idx, 1)[0];
+    delete playerScores[removed];
+    localStorage.setItem("players", JSON.stringify(players));
+    localStorage.setItem("playerScores", JSON.stringify(playerScores));
+    renderChips();
+  }
+});
+
+startGameBtn.addEventListener("click", () => {
+  if (players.length < 2) return;
+  setupPhase.classList.add("hidden");
+  roundPhase.classList.remove("hidden");
+  renderChips2();
+  renderRoundSelector();
+  listenForActiveRound();
+});
+
+addPlayerBtn2.addEventListener("click", addPlayers2);
+playerInput2.addEventListener("keydown", (e) => { if (e.key === "Enter") addPlayers2(); });
+
+playerChips2.addEventListener("click", (e) => {
+  if (e.target.classList.contains("remove2")) {
+    const idx = +e.target.dataset.idx;
+    const removed = players.splice(idx, 1)[0];
+    delete playerScores[removed];
+    localStorage.setItem("players", JSON.stringify(players));
+    localStorage.setItem("playerScores", JSON.stringify(playerScores));
+    renderChips2();
+    if (currentRound) buildRankingTable(currentRound);
+  }
+});
+
+resetPlayersBtn.addEventListener("click", () => {
+  if (!confirm("לאפס את הכל? (שחקנים, ניקוד, סבבים)")) return;
+  fullReset();
+});
+
+calculateBtn.addEventListener("click", () => {
+  const round = ROUNDS[currentRound];
+  const numOpts = round.options.length;
+  validationMsg.textContent = "";
+
+  const optionMatchCounts = new Array(numOpts).fill(0);
+  const roundScores = {};
+  players.forEach(name => { roundScores[name] = 0; });
+
+  optionMatches.querySelectorAll(".player-check").forEach(label => {
+    const cb = label.querySelector("input[type=checkbox]");
+    if (cb.checked) {
+      const optIdx = parseInt(label.dataset.opt);
+      const playerName = label.dataset.player;
+      optionMatchCounts[optIdx]++;
+      roundScores[playerName] = (roundScores[playerName] || 0) + 1;
+    }
+  });
+
+  players.forEach(name => {
+    playerScores[name] = (playerScores[name] || 0) + roundScores[name];
+  });
+
+  const maxMatches = Math.max(...optionMatchCounts);
+  const winners = [];
+  optionMatchCounts.forEach((c, i) => { if (c === maxMatches) winners.push(i); });
+
+  currentResult = {
+    roundId: currentRound,
+    roundScores,
+    optionMatchCounts,
+    winners,
+    winner: winners.length === 1 ? winners[0] + 1 : null,
+    tiedOptions: winners.length > 1 ? winners.map(i => i + 1) : null
+  };
+
+  showResults(roundScores, round.options, optionMatchCounts, winners);
+});
+
+sendToGameBtn.addEventListener("click", () => {
+  if (!currentResult) return;
+
+  localStorage.setItem("playerScores", JSON.stringify(playerScores));
+
+  if (!completedRounds.includes(currentRound)) {
+    completedRounds.push(currentRound);
+    localStorage.setItem("completedRounds", JSON.stringify(completedRounds));
+  }
+
+  localStorage.setItem("rankingResult", JSON.stringify({
+    roundId: currentResult.roundId,
+    winner: currentResult.winner,
+    tiedOptions: currentResult.tiedOptions,
+    timestamp: Date.now()
+  }));
+
+  statusBar.textContent = "תוצאות נשלחו למשחק!";
+  setTimeout(() => { statusBar.textContent = ""; }, 3000);
+
+  renderRoundSelector();
+});
+
+backToRoundsBtn.addEventListener("click", () => {
+  currentRound = null;
+  currentResult = null;
+  roundContent.classList.add("hidden");
+  resultsSection.classList.add("hidden");
+  roundSelector.querySelectorAll(".round-btn").forEach(b => b.classList.remove("active"));
+});
+
+/* ═══════════════════════════════════════
+   INIT (runs last, after all refs and functions are ready)
+   ═══════════════════════════════════════ */
+
+if (players.length > 0) {
+  setupPhase.classList.add("hidden");
+  roundPhase.classList.remove("hidden");
+  renderChips();
+  renderChips2();
+  renderRoundSelector();
+  listenForActiveRound();
+} else {
+  renderChips();
+}
+</script>
+</body>
+</html>
